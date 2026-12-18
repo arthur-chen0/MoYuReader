@@ -1059,6 +1059,28 @@ input[type="range"] {
   }
 }
 
+.seamless-hint {
+  margin-top: 16px;
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--text-dim);
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px dashed var(--border);
+  cursor: pointer;
+  user-select: none;
+  transition: all 0.16s ease;
+}
+.seamless-hint:hover {
+  color: var(--text-main);
+  border-color: var(--border-strong);
+}
+.seamless-hint.primed {
+  color: #f0eee9;
+  border-color: #d97757;
+  background: rgba(217, 119, 87, 0.12);
+}
+
 .chapter-nav-footer {
   margin-top: 26px;
   padding-top: 14px;

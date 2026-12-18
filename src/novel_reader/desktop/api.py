@@ -461,6 +461,7 @@ class DesktopApi:
                 "claude_stream",
                 "toc_disguise",
                 "disguise_prompt",
+                "seamless_next",
                 "left_sidebar_width",
                 "right_sidebar_width",
             ):

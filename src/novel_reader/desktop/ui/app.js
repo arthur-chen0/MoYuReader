@@ -24,6 +24,7 @@
       claude_stream: "normal",
       toc_disguise: false,
       disguise_prompt: true,
+      seamless_next: true,
       paragraph_spacing: 1,
       zh_convert: "s2twp",
       theme: "eyecare",
@@ -36,6 +37,10 @@
     bookUpdates: {},
     prefetchTimer: null,
     scrollTimer: null,
+    seamlessPrimed: false,
+    seamlessPrimedAt: 0,
+    seamlessPrimeTimer: null,
+    seamlessCooldownUntil: 0,
     lastUserPrompt: "",
     lastWorkPromptIdx: -1,
     lastBossViewIdx: -1,
@@ -275,6 +280,9 @@
     if (el("set-disguise-prompt")) {
       el("set-disguise-prompt").value = String(s.disguise_prompt !== false);
     }
+    if (el("set-seamless-next")) {
+      el("set-seamless-next").value = String(s.seamless_next !== false);
+    }
     if (el("btn-toc-disguise")) {
       el("btn-toc-disguise").classList.toggle("active", Boolean(s.toc_disguise));
     }
@@ -328,6 +336,7 @@
       renderClaudeFormattedBody(bodyEl, ch, styleMode);
       el("chapter-meta-text").textContent = finalMetaText;
       el("chapter-nav-footer").classList.remove("hidden");
+      updateSeamlessHintVisibility();
       applySettingsToDom();
     };
 
@@ -363,6 +372,7 @@
       footerEl.classList.remove("hidden");
       state.stream.active = false;
       state.stream.flush = null;
+      updateSeamlessHintVisibility();
     };
 
     // Build flat queue of blocks from tempDiv
@@ -608,8 +618,47 @@
     schedule(startStreamingTitle, profile.thinkMs);
   }
 
+  function isAtReaderBottom(threshold = 24) {
+    const scrollEl = el("reader-scroll");
+    if (!scrollEl) return false;
+    return scrollEl.scrollTop + scrollEl.clientHeight >= scrollEl.scrollHeight - threshold;
+  }
+
+  function hasNextChapterAvailable() {
+    if (!state.chapter) return false;
+    return state.chapters.length > 0
+      ? state.chapter.index + 1 < state.chapters.length
+      : Boolean(state.chapter.next_url);
+  }
+
+  function resetSeamlessPrime() {
+    state.seamlessPrimed = false;
+    state.seamlessPrimedAt = 0;
+    if (state.seamlessPrimeTimer !== null) {
+      clearTimeout(state.seamlessPrimeTimer);
+      state.seamlessPrimeTimer = null;
+    }
+    const hint = el("seamless-hint");
+    if (hint) {
+      hint.classList.remove("primed");
+      hint.textContent = "已到底部 · 再向下滾動或按 Space 續讀下一章 ›";
+    }
+  }
+
+  function updateSeamlessHintVisibility() {
+    const hint = el("seamless-hint");
+    if (!hint) return;
+    const show =
+      !state.bossMode &&
+      !state.stream.active &&
+      state.settings.seamless_next !== false &&
+      hasNextChapterAvailable();
+    hint.classList.toggle("hidden", !show);
+  }
+
   function renderChapter(options = {}) {
     cancelActiveStream(false);
+    resetSeamlessPrime();
 
     const ch = state.chapter;
     const book = state.activeBook;
@@ -680,6 +729,7 @@
     const shouldStream = Boolean(options.stream) && !state.bossMode && streamMode !== "off";
 
     if (shouldStream) {
+      if (el("seamless-hint")) el("seamless-hint").classList.add("hidden");
       applySettingsToDom();
       streamRenderChapter(bodyEl, ch, styleMode, streamMode, finalMetaText);
       return;
@@ -689,6 +739,7 @@
     el("chapter-title").textContent = ch.title;
     renderClaudeFormattedBody(bodyEl, ch, styleMode);
     el("chapter-nav-footer").classList.remove("hidden");
+    updateSeamlessHintVisibility();
     applySettingsToDom();
   }
 
@@ -2638,6 +2689,17 @@
     el("set-disguise-prompt").addEventListener("change", (e) => {
       patchSettings({ disguise_prompt: e.target.value === "true" });
     });
+    el("set-seamless-next").addEventListener("change", (e) => {
+      patchSettings({ seamless_next: e.target.value === "true" });
+      resetSeamlessPrime();
+      updateSeamlessHintVisibility();
+    });
+    el("seamless-hint").addEventListener("click", () => {
+      if (hasNextChapterAvailable()) {
+        resetSeamlessPrime();
+        goNextChapter();
+      }
+    });
     el("set-indent").addEventListener("change", (e) => {
       patchSettings({ desktop_indent: Number(e.target.value) });
     });
@@ -2740,6 +2802,47 @@
       }, 350);
     });
 
+    // Seamless next-chapter continuation on bottom downward wheel nudge
+    el("reader-scroll").addEventListener(
+      "wheel",
+      (e) => {
+        if (
+          e.deltaY <= 0 ||
+          state.bossMode ||
+          state.stream.active ||
+          state.settings.seamless_next === false ||
+          !hasNextChapterAvailable() ||
+          Date.now() < state.seamlessCooldownUntil
+        ) {
+          return;
+        }
+        if (!isAtReaderBottom(24)) {
+          if (state.seamlessPrimed) resetSeamlessPrime();
+          return;
+        }
+        const hint = el("seamless-hint");
+        if (!state.seamlessPrimed) {
+          state.seamlessPrimed = true;
+          state.seamlessPrimedAt = Date.now();
+          if (hint) {
+            hint.classList.remove("hidden");
+            hint.classList.add("primed");
+            hint.textContent = "再向下滾動一次立即續讀下一章 ›";
+          }
+          clearTimeout(state.seamlessPrimeTimer);
+          state.seamlessPrimeTimer = setTimeout(resetSeamlessPrime, 1600);
+          return;
+        }
+        if (Date.now() - state.seamlessPrimedAt < 180) {
+          return;
+        }
+        resetSeamlessPrime();
+        state.seamlessCooldownUntil = Date.now() + 900;
+        goNextChapter();
+      },
+      { passive: true }
+    );
+
     // Global keyboard shortcuts
     document.addEventListener("keydown", (e) => {
       if (e.key === "F12" || e.key === "Escape") {
@@ -2752,7 +2855,28 @@
       const isTyping = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
       if (isTyping) return;
 
-      if (e.key === "ArrowRight" || e.key === "n") {
+      if (e.key === " " && !state.bossMode) {
+        e.preventDefault();
+        if (state.stream.active) {
+          cancelActiveStream(true);
+        } else if (
+          state.settings.seamless_next !== false &&
+          hasNextChapterAvailable() &&
+          isAtReaderBottom(24)
+        ) {
+          resetSeamlessPrime();
+          state.seamlessCooldownUntil = Date.now() + 900;
+          goNextChapter();
+        } else {
+          const scrollEl = el("reader-scroll");
+          if (scrollEl) {
+            scrollEl.scrollBy({
+              top: Math.round(scrollEl.clientHeight * 0.85),
+              behavior: "smooth",
+            });
+          }
+        }
+      } else if (e.key === "ArrowRight" || e.key === "n") {
         e.preventDefault();
         goNextChapter();
       } else if (e.key === "ArrowLeft" || e.key === "p") {

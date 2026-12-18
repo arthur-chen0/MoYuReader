@@ -39,6 +39,17 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _resolve_ui_index() -> Path:
+    """Resolve desktop UI index.html for both source and PyInstaller frozen builds."""
+    if getattr(sys, "frozen", False):
+        meipass = getattr(sys, "_MEIPASS", None)
+        if meipass:
+            frozen_index = Path(meipass) / "novel_reader" / "desktop" / "ui" / "index.html"
+            if frozen_index.exists():
+                return frozen_index
+    return Path(__file__).resolve().parent / "ui" / "index.html"
+
+
 def _show_error_dialog(message: str) -> None:
     if sys.platform == "win32":
         try:
@@ -51,7 +62,11 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser = build_parser()
     args = parser.parse_args(argv)
 
-    is_gui_proc = sys.stderr is None or "pythonw.exe" in sys.executable.lower()
+    is_gui_proc = (
+        getattr(sys, "frozen", False)
+        or sys.stderr is None
+        or "pythonw.exe" in sys.executable.lower()
+    )
     if sys.stdout is None:
         sys.stdout = open(os.devnull, "w", encoding="utf-8")
     if sys.stderr is None:
@@ -61,7 +76,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         import webview
 
         api = DesktopApi(initial_url=args.url, demo=args.demo)
-        ui_index = Path(__file__).resolve().parent / "ui" / "index.html"
+        ui_index = _resolve_ui_index()
 
         win = webview.create_window(
             "Claude",

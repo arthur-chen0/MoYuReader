@@ -116,6 +116,7 @@ class ReaderSettings:
     claude_stream: str = "normal"
     toc_disguise: bool = False
     disguise_prompt: bool = True
+    seamless_next: bool = True
     left_sidebar_width: int = 268
     right_sidebar_width: int = 260
 
@@ -147,6 +148,7 @@ class ReaderSettings:
             self.claude_stream = "normal"
         self.toc_disguise = bool(self.toc_disguise)
         self.disguise_prompt = bool(self.disguise_prompt)
+        self.seamless_next = bool(self.seamless_next)
         self.left_sidebar_width = max(180, min(480, int(self.left_sidebar_width)))
         self.right_sidebar_width = max(180, min(480, int(self.right_sidebar_width)))
 
@@ -178,6 +180,7 @@ class ReaderSettings:
             "claude_stream": data.get("claude_stream", "normal"),
             "toc_disguise": bool(data.get("toc_disguise", False)),
             "disguise_prompt": bool(data.get("disguise_prompt", True)),
+            "seamless_next": bool(data.get("seamless_next", True)),
             "left_sidebar_width": data.get("left_sidebar_width", 268),
             "right_sidebar_width": data.get("right_sidebar_width", 260),
         }

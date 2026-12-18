@@ -47,6 +47,8 @@ def test_desktop_ui_assets_exist_and_parse():
     assert soup.select_one("#btn-toc-search-mode") is not None
     assert soup.select_one("#btn-import-local") is not None
     assert soup.select_one("#btn-check-updates") is not None
+    assert soup.select_one("#set-seamless-next") is not None
+    assert soup.select_one("#seamless-hint") is not None
     assert soup.select_one("#btn-stream-skip") is not None
     assert soup.select_one("#stream-dot") is not None
     edges = {el.get("data-edge") for el in soup.select(".win-edge")}
@@ -68,6 +70,7 @@ def test_desktop_ui_assets_exist_and_parse():
     assert ".claude-tool-pill" in css_text
     assert ".claude-file-link" in css_text
     assert ".claude-ol" in css_text
+    assert ".seamless-hint" in css_text
 
     js_text = js_file.read_text(encoding="utf-8")
     assert "下一章" in js_text
@@ -85,6 +88,8 @@ def test_desktop_ui_assets_exist_and_parse():
     assert "DEFAULT_TOC_GROUPS" in js_text
     assert "DEFAULT_BOSS_VIEWS" in js_text
     assert "pickWorkPrompt" in js_text
+    assert "isAtReaderBottom" in js_text
+    assert "seamless_next" in js_text
 
     inspector = soup.select_one("#right-inspector")
     assert inspector is not None
@@ -235,10 +240,15 @@ def test_desktop_api_import_search_prefetch_updates_and_live_rules(tmp_path):
     store = Storage(data_dir=tmp_path)
     api = DesktopApi(storage=store)
 
-    # Disguise realism settings
-    s_res = api.update_settings({"toc_disguise": True, "disguise_prompt": False})
+    # Disguise realism & seamless next settings
+    s_res = api.update_settings({"toc_disguise": True, "disguise_prompt": False, "seamless_next": False})
     assert s_res["settings"]["toc_disguise"] is True
     assert s_res["settings"]["disguise_prompt"] is False
+    assert s_res["settings"]["seamless_next"] is False
+
+    from novel_reader.desktop.main import _resolve_ui_index
+
+    assert _resolve_ui_index().exists()
 
     # 1. Import local TXT and search cached chapters (including OpenCC conversion)
     txt_file = tmp_path / "測試本地書.txt"

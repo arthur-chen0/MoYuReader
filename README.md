@@ -9,7 +9,20 @@
 
 **MoYuReader** 是專為開發者與文字閱讀愛好者打造的雙介面中文小說閱讀器：提供 **全螢幕終端機 TUI 版 (`moyu-reader`)** 與 **仿 Claude 桌面視窗版 (`moyu-reader-app`)**，支援多站點小說爬取、DOM＋正則多層去廣告、中文排版優化、即時繁簡轉換、SQLite 書架進度記憶，以及隨時切換的老闆鍵偽裝模式。
 
-> 互動式圖文介紹頁：[docs/index.html](docs/index.html)（可直接雙擊開啟，或於 GitHub Pages 選擇 `main /docs` 一鍵發佈）
+> 線上互動式介紹與模擬器：[https://arthur-chen0.github.io/MoYuReader/](https://arthur-chen0.github.io/MoYuReader/)（原始檔位於 [docs/index.html](docs/index.html)）
+
+---
+
+## 介面預覽
+
+### 桌面版 — Claude 偽裝閱讀模式（7 套隨機模板＋提問氣泡改寫＋無縫續讀）
+![MoYuReader Claude 偽裝閱讀模式](docs/assets/desktop-camouflage.png)
+
+### 桌面版 — 一鍵老闆鍵（`F12`）＋ 左側目錄專案偽裝
+![MoYuReader 老闆鍵與左側目錄偽裝](docs/assets/desktop-boss.png)
+
+### 終端機 TUI 版 — 靠左自適應滿版與去廣告排版
+![MoYuReader 終端機 TUI 版](docs/assets/tui-demo.svg)
 
 ---
 
@@ -26,6 +39,7 @@
 - **原生無邊框深色三欄視窗**：透過 `pywebview` + Windows Edge WebView2 呈現，無黑色命令列視窗，支援四邊與四角拖曳縮放視窗。
 - **功能全集中左側欄**：章節目錄（過濾、**書內快取全文搜尋**與**背景預載 30 章**）、我的書架（收藏／**本地 `.txt` / `.epub` 匯入**／**全書架追更檢查**／刪除）、跨站搜尋／貼網址、完整排版與去廣告規則設定（**儲存後即時重洗當前章節**）全部整合在左側邊欄，且**左右側邊欄寬度皆可拖曳調整並自動記憶**。
 - **自然語言對話換章與工作氣泡改寫**：直接在下方對話框輸入「`下一章`」、「`上一章`」、「`第200章`」、「`重抓`」、「`繁體`」或貼上小說網址即可操作，並可將使用者對話氣泡自動改寫成隨機工程工作提問。
+- **章末無縫續讀下一章**：閱讀滾動到底部後，再向下滾動一次或直接按 `Space` 即可無縫接續下一章串流（串流中按 `Space` 也可立即顯示全文）。
 - **7 套每章隨機不重複偽裝模板 + Claude 串流輸出**：完整保留 100% 小說正文與順序，切換章節時會從 **7 套視覺模板**（進度報告、根因狀態表+程式碼補丁、程式邏輯導讀、規格路徑表、Git Diff+引用回覆、Tool 執行軌跡、狀態轉換矩陣）隨機抽選不重複，並搭配思考呼吸燈與橘色游標**逐段串流顯示**（支援標準／快速／慢速／關閉與「立即顯示全文」）。
 - **左側目錄偽裝 + 多組隨機老闆鍵（`F12` / `Esc` / 頂部 `</>` 鈕）**：支援一鍵將左側章節目錄偽裝成專案對話清單（Hover 才顯示真實章節名），`F12` 每次也會從多組技術除錯對話隨機挑選並搭配右側 `Environment / Connectors / Changes` 面板。
 
@@ -58,7 +72,16 @@
 - [uv](https://docs.astral.sh/uv/) 套件管理工具
 - Windows 桌面版需系統內建 Microsoft Edge WebView2 Runtime（Windows 10/11 通常已預載）
 
-### 安裝步驟
+### 免安裝執行檔下載（Windows GitHub Releases）
+一般使用者可直接前往本倉庫的 [Releases](https://github.com/arthur-chen0/MoYuReader/releases) 下載 `MoYuReader.exe` 或 `MoYuReader-windows-x64.zip`，無需安裝 Python 或 `uv`，雙擊即可啟動（需 Windows 內建 Edge WebView2 Runtime）。
+
+若想在本機自行打包：
+```bash
+uv pip install pyinstaller
+uv run python scripts/build_exe.py
+```
+
+### 安裝步驟（從原始碼開發）
 
 ```bash
 git clone https://github.com/<your-username>/MoYuReader.git
@@ -141,7 +164,7 @@ uv run moyu-reader-app "https://www.novel543.com/0205713425/"
 | `老闆鍵` / `摸魚` / `/boss`（或 `F12` / `Esc`） | 一鍵切換技術除錯偽裝畫面 |
 | `http(s)://...` 或 `書名關鍵字` | 直接爬取該網址或進行站內搜尋 |
 
-- **無焦點單鍵**：閱讀時可直接按 `→`/`n` 下一章、`←`/`p` 上一章、`r` 重抓、`Ctrl+K` 或 `/` 聚焦下方輸入框。
+- **無焦點單鍵**：閱讀時可直接按 `→`/`n` 下一章、`←`/`p` 上一章、`Space` 向下翻頁（到底後自動續讀下一章，串流中則立即補齊全文）、`r` 重抓、`Ctrl+K` 或 `/` 聚焦下方輸入框。
 - **視窗與欄寬調整**：拖曳左右側欄分隔線可自由縮放寬度（雙擊重設）；拖曳視窗四邊與四角可任意調整視窗尺寸。
 
 ---
@@ -255,6 +278,9 @@ MoYuReader/
 │       ├── api.py              # Python 後端橋接與 Win32 無邊框縮放支援
 │       ├── main.py             # 桌面視窗進入點 (moyu-reader-app / novel-reader-app)
 │       └── ui/                 # index.html / style.css / app.js
+├── .github/workflows/          # GitHub Actions CI 與 Windows .exe Release 自動化
+├── scripts/
+│   └── build_exe.py            # PyInstaller Windows 單檔免安裝打包腳本
 ├── tests/                      # 單元與整合測試
 ├── MoYuReader.bat              # Windows 一鍵無黑窗啟動批次檔
 ├── MoYuReader.vbs              # Windows VBScript 啟動器

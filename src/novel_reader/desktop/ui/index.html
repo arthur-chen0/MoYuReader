@@ -214,6 +214,14 @@
               </div>
 
               <div class="setting-group">
+                <label class="setting-label">章末無縫續讀下一章</label>
+                <select class="side-select" id="set-seamless-next">
+                  <option value="true">開啟（滾到底再滾或按 Space 自動下一章）</option>
+                  <option value="false">關閉（僅手動按鈕／指令換章）</option>
+                </select>
+              </div>
+
+              <div class="setting-group">
                 <label class="setting-label">字體風格</label>
                 <select class="side-select" id="set-desktop-font">
                   <option value="claude-sans">Claude Code 風格（Segoe UI + 思源黑體）</option>
@@ -313,6 +321,8 @@
               <p>請從左側欄選擇「<strong>搜尋 / 開啟網址</strong>」、「<strong>我的書架</strong>」，或點擊「<strong>離線示範</strong>」開始閱讀。</p>
               <p>您也可以直接在下方輸入框貼上 <code>https://www.novel543.com/...</code> 小說目錄或章節網址，程式會自動抓取、剔除廣告並以 Claude 介面排版呈現。</p>
             </div>
+
+            <div class="seamless-hint hidden" id="seamless-hint" title="點擊立即續讀下一章">已到底部 · 再向下滾動或按 Space 續讀下一章 ›</div>
 
             <div class="chapter-nav-footer hidden" id="chapter-nav-footer">
               <button class="ghost-nav-btn" id="btn-prev-bottom" type="button">‹ 上一章</button>
