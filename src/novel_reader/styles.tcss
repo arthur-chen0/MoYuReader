@@ -1,0 +1,225 @@
+/* Global layout and 5 reading themes for novel-reader */
+
+Screen {
+    layout: vertical;
+}
+
+#status-bar {
+    height: auto;
+    min-height: 1;
+    width: 100%;
+    padding: 0 2;
+    text-wrap: wrap;
+}
+
+#main-body {
+    height: 1fr;
+    width: 100%;
+    layout: horizontal;
+}
+
+#toc-panel {
+    width: 34;
+    height: 100%;
+    border-right: solid $accent;
+    padding: 0 1;
+}
+
+#toc-panel.hidden {
+    display: none;
+}
+
+#toc-filter {
+    margin: 1 0;
+}
+
+#toc-list {
+    height: 1fr;
+}
+
+#reader-scroll {
+    width: 1fr;
+    height: 100%;
+    padding: 1 1;
+}
+
+#reader-content {
+    width: 100%;
+    padding: 0 1;
+}
+
+#hint-bar {
+    height: auto;
+    min-height: 1;
+    width: 100%;
+    padding: 0 2;
+    text-wrap: wrap;
+}
+
+/* ==================== Themes ==================== */
+
+Screen.theme-eyecare {
+    background: #1b2620;
+    color: #d4e4d8;
+}
+Screen.theme-eyecare #status-bar,
+Screen.theme-eyecare #hint-bar {
+    background: #141d18;
+    color: #8fd4a4;
+}
+Screen.theme-eyecare #toc-panel {
+    background: #16201b;
+    border-right: solid #2d4739;
+}
+Screen.theme-eyecare #reader-content {
+    color: #d4e4d8;
+}
+
+Screen.theme-dark {
+    background: #121417;
+    color: #cfd6df;
+}
+Screen.theme-dark #status-bar,
+Screen.theme-dark #hint-bar {
+    background: #0c0e11;
+    color: #7aa2f7;
+}
+Screen.theme-dark #toc-panel {
+    background: #16191e;
+    border-right: solid #29303d;
+}
+Screen.theme-dark #reader-content {
+    color: #cfd6df;
+}
+
+Screen.theme-sepia {
+    background: #f4ecd8;
+    color: #3b2f23;
+}
+Screen.theme-sepia #status-bar,
+Screen.theme-sepia #hint-bar {
+    background: #e6dcc3;
+    color: #7a4b1e;
+}
+Screen.theme-sepia #toc-panel {
+    background: #ede3cb;
+    border-right: solid #cbbba0;
+}
+Screen.theme-sepia #reader-content {
+    color: #3b2f23;
+}
+
+Screen.theme-light {
+    background: #fafafa;
+    color: #222222;
+}
+Screen.theme-light #status-bar,
+Screen.theme-light #hint-bar {
+    background: #eaeaea;
+    color: #1a5fb4;
+}
+Screen.theme-light #toc-panel {
+    background: #f2f2f2;
+    border-right: solid #d0d0d0;
+}
+Screen.theme-light #reader-content {
+    color: #222222;
+}
+
+Screen.theme-minimal {
+    background: #0d0d0d;
+    color: #9a9a9a;
+}
+Screen.theme-minimal #status-bar,
+Screen.theme-minimal #hint-bar {
+    background: #0d0d0d;
+    color: #666666;
+}
+Screen.theme-minimal #toc-panel {
+    background: #111111;
+    border-right: solid #242424;
+}
+Screen.theme-minimal #reader-content {
+    color: #9a9a9a;
+}
+
+/* ==================== Modals ==================== */
+
+ModalScreen {
+    align: center middle;
+    background: rgba(0, 0, 0, 0.65);
+}
+
+.modal-box {
+    width: 90%;
+    max-width: 96;
+    height: auto;
+    max-height: 88%;
+    overflow-y: auto;
+    background: #1e232a;
+    color: #e6edf3;
+    border: round #58a6ff;
+    padding: 1 2;
+}
+
+.modal-title {
+    width: 100%;
+    height: auto;
+    text-wrap: wrap;
+    text-style: bold;
+    color: #79c0ff;
+    margin-bottom: 1;
+}
+
+.modal-row {
+    height: auto;
+    margin-bottom: 1;
+    align-vertical: middle;
+}
+
+.modal-label {
+    width: 22;
+    padding-top: 1;
+}
+
+.modal-actions {
+    height: auto;
+    margin-top: 1;
+    align-horizontal: right;
+}
+
+.modal-actions Button {
+    margin-left: 1;
+}
+
+#search-results-table,
+#bookshelf-table {
+    height: 12;
+    min-height: 6;
+    margin: 1 0;
+}
+
+#search-status,
+#bookshelf-status {
+    width: 100%;
+    height: auto;
+    text-wrap: wrap;
+    color: #f0b866;
+    margin-bottom: 1;
+}
+
+/* ==================== Boss Key Screen ==================== */
+
+BossKeyScreen {
+    background: #0c0c0c;
+    color: #cccccc;
+    align: left top;
+    padding: 0 1;
+}
+
+#boss-log {
+    width: 100%;
+    height: 100%;
+    background: #0c0c0c;
+    color: #cccccc;
+}

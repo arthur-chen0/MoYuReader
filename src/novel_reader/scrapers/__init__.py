@@ -1,0 +1,1 @@
+"""Novel site scraper adapters."""

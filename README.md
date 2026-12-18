@@ -1,0 +1,205 @@
+# MoYuReader（摸魚閱讀器）
+
+![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
+![Textual TUI](https://img.shields.io/badge/TUI-Textual-0f172a)
+![Desktop WebView2](https://img.shields.io/badge/Desktop-pywebview-1e1e1d)
+![OpenCC](https://img.shields.io/badge/CJK-OpenCC%20%2B%20wcwidth-4ade80)
+![uv](https://img.shields.io/badge/Package%20Manager-uv-6366f1)
+
+**MoYuReader** 是專為開發者與文字閱讀愛好者打造的雙介面中文小說閱讀器：提供 **全螢幕終端機 TUI 版 (`moyu-reader`)** 與 **仿 Claude 桌面視窗版 (`moyu-reader-app`)**，支援多站點小說爬取、DOM＋正則多層去廣告、中文排版優化、即時繁簡轉換、SQLite 書架進度記憶，以及隨時切換的老闆鍵偽裝模式。
+
+> 互動式圖文介紹頁：[docs/index.html](docs/index.html)（可直接雙擊開啟，或於 GitHub Pages 選擇 `main /docs` 一鍵發佈）
+
+---
+
+## 雙版本總覽
+
+### 1. 終端機 TUI 版（`novel-reader`）
+- **純鍵盤全螢幕閱讀**：使用 [Textual](https://textual.textualize.io/) 建置，支援 `j`/`k`/`Space` 捲動、`n`/`p` 換章與左側可過濾章節目錄。
+- **靠左自適應滿版**：自動偵測終端機可視寬度即時折行（無左右大塊留白），亦可按 `[` / `]` 切換固定欄寬。
+- **中文排版與避頭點**：依 `wcwidth` 精準計算中英混排寬度，支援避頭點／避尾點標點排版、首行全形縮排與段落間距。
+- **5 種護眼配色**：護眼綠、夜間深色、暖羊皮紙、日間淺白、低調灰黑。
+- **終端機老闆鍵（`F12` / `Ctrl+B` / `Esc`）**：瞬間切換成模擬 `pytest` 測試、`Docker build` 或 `Uvicorn` API 伺服器的執行日誌畫面。
+
+### 2. 仿 Claude 桌面應用程式版（`novel-reader-app`）
+- **原生無邊框深色三欄視窗**：透過 `pywebview` + Windows Edge WebView2 呈現，無黑色命令列視窗，支援四邊與四角拖曳縮放視窗。
+- **功能全集中左側欄**：章節目錄（過濾與同步）、我的書架（收藏／更新／刪除）、跨站搜尋／貼網址、完整排版與去廣告規則設定全部整合在左側邊欄，且**左右側邊欄寬度皆可拖曳調整並自動記憶**。
+- **自然語言對話換章**：直接在下方對話框輸入「`下一章`」、「`上一章`」、「`第200章`」、「`重抓`」、「`繁體`」或貼上小說網址即可操作，如同與 Claude 對話。
+- **Claude 報告風偽裝排版（三段切換）**：完整保留 100% 小說正文與閱讀順序，同時在視覺上穿插粗體小標、圓點條列、工單編號標籤、小圖示與深色 Markdown 進度表格（支援 `報告風` / `輕度風` / `純淨模式` 即時切換）。
+- **一鍵老闆鍵（`F12` / `Esc` / 頂部 `</>` 鈕）**：瞬間切換為技術除錯對話畫面，搭配右側 `Environment / Connectors / Changes` 面板，偽裝自然不突兀。
+
+---
+
+## 核心能力
+
+### 支援的小說網站
+| 站點 | 支援能力 | 說明 |
+| --- | --- | --- |
+| **稷下書院 (`novel543.com`)** | 書籍頁 / 目錄頁 / 單章網址 | 自動讀取 `ul.all` 正序目錄、合併 `(1/2)`/`(2/2)` 分頁章節並清除 `gadBlock` 與提示語；站內搜尋受 Cloudflare 保護，建議直接貼上書籍網址開啟 |
+| **小說狂人 (`czbooks.net`)** | 關鍵字搜尋 / 目錄 / 章節 | 支援站內搜尋與章節連結解析 |
+| **筆趣閣系 (`Biquge`)** | 關鍵字搜尋 / 目錄 / 分頁縫合 | 自動略過頂部重複的「最新章節」區塊，並自動合併 `_2.html` 分頁章節 |
+| **飄天文學 (`piaotia.com`)** | 關鍵字搜尋 / GBK 解碼 / 目錄轉跳 | 自動處理 `GBK` / `GB18030` 編碼與 `/bookinfo/` 目錄轉跳 |
+| **通用網址解析 (`Generic`)** | 任意網站保底解析 | 以啟發式評分演算法定位正文區塊並識別「上一章／下一章」連結 |
+
+### 多層次去廣告與中文處理
+- **DOM 層過濾**：移除 `script`、`style`、`iframe`、`display:none`／`font-size:0`／`aria-hidden` 隱藏節點，以及 `data-ad`、`gadBlock`、`adBlock`、`clickforceads`、`bottem` 等廣告與導覽容器。
+- **文本正則過濾**：移除網址浮水印、求推薦票／收藏提示、`（本章未完...）` 內嵌廣告、重複章節標題與裝飾分隔線，並支援透過 `~/.novel-reader/ad_rules.txt` 擴充自訂規則。
+- **即時繁簡轉換**：內建 `OpenCC`（`s2twp` 台灣慣用繁體、`s2t` 標準繁體、`t2s` 簡體、保持原文），切換時直接從本地快取即時重排。
+- **本地書架與背景預載**：使用 SQLite 儲存書架、章節目錄、已清洗章節快取與閱讀捲動位置，閱讀第 N 章時會於背景自動預載第 N+1 章。
+
+---
+
+## 安裝與啟動
+
+### 環境需求
+- Python `3.11+`（建議使用 `3.12`）
+- [uv](https://docs.astral.sh/uv/) 套件管理工具
+- Windows 桌面版需系統內建 Microsoft Edge WebView2 Runtime（Windows 10/11 通常已預載）
+
+### 安裝步驟
+
+```bash
+git clone https://github.com/<your-username>/MoYuReader.git
+cd MoYuReader
+uv sync
+```
+
+### 啟動終端機 TUI 版
+
+```bash
+# 離線體驗內建示範小說（展示去廣告與中文排版）
+uv run moyu-reader --demo
+
+# 啟動並接續上次閱讀進度
+uv run moyu-reader
+
+# 直接開啟指定小說目錄或章節網址
+uv run moyu-reader "https://www.novel543.com/0205713425/"
+
+# 啟動並搜尋書名關鍵字
+uv run moyu-reader --search "詭秘之主"
+```
+
+### 啟動仿 Claude 桌面應用程式版
+
+```bash
+# 啟動桌面應用程式
+uv run moyu-reader-app
+
+# 離線體驗內建示範小說
+uv run moyu-reader-app --demo
+
+# 直接開啟指定小說網址
+uv run moyu-reader-app "https://www.novel543.com/0205713425/"
+```
+
+**Windows 雙擊免開終端機啟動**：
+- 雙擊專案根目錄的 `MoYuReader.vbs` 或 `MoYuReader.bat`，會自動讀取 `.venv\pyvenv.cfg` 底層的 GUI 子系統 `pythonw.exe` 搭配 `launch_app.pyw` 啟動，**完全不會跳出黑色命令列視窗**。（原本的 `novel-reader` / `novel-reader-app` 指令亦保留相容。）
+
+---
+
+## 操作手冊
+
+### 終端機 TUI 快捷鍵
+
+| 按鍵 | 功能 |
+| --- | --- |
+| `j` / `↓`、`k` / `↑` | 向下／向上捲動 |
+| `Space` / `PgDn`、`b` / `PgUp` | 向下／向上翻頁 |
+| `g` / `G` | 跳到章節開頭／結尾 |
+| `n` / `→`、`p` / `←` | 下一章／上一章 |
+| `r` | 重新抓取本章（略過快取） |
+| `t` | 開關左側章節目錄側邊欄（支援即時過濾） |
+| `l` | 開啟書架（`Enter` 閱讀 / `d` 刪除 / `u` 更新目錄） |
+| `s` | 開啟跨站搜尋與網址輸入面板 |
+| `o` | 開啟排版、主題、繁簡與老闆鍵設定視窗 |
+| `[` / `]` | 即時縮窄／加寬行寬（±4 欄） |
+| `c` | 循環切換繁簡轉換模式 |
+| `m` | 循環切換 5 種配色主題 |
+| `F12` / `Ctrl+B` / `Esc` | 老闆鍵（切換偽裝終端機畫面，再按一次恢復） |
+| `q` | 儲存目前章節與捲動位置並離開 |
+
+### 桌面版對話框指令與快捷鍵
+
+在桌面版底部輸入框直接輸入文字並按 `Enter`：
+
+| 輸入內容 | 動作 |
+| --- | --- |
+| `下一章` / `繼續` / `/next` / `n` | 前往下一章 |
+| `上一章` / `前一章` / `/prev` / `p` | 返回上一章 |
+| `第200章` / `跳到150` / `ch 12` | 跳轉至指定章節 |
+| `報告模式` / `輕度偽裝` / `純淨模式` / `/style` | 切換 Claude 報告風（含假表格）／輕度風／純淨小說排版 |
+| `繁體` / `簡體` / `原文` / `/zh` | 切換 OpenCC 繁簡轉換 |
+| `重抓` / `更新目錄` | 重新抓取本章節／同步最新目錄 |
+| `目錄` / `書架` / `設定` | 切換左側對應功能面板 |
+| `老闆鍵` / `摸魚` / `/boss`（或 `F12` / `Esc`） | 一鍵切換技術除錯偽裝畫面 |
+| `http(s)://...` 或 `書名關鍵字` | 直接爬取該網址或進行站內搜尋 |
+
+- **無焦點單鍵**：閱讀時可直接按 `→`/`n` 下一章、`←`/`p` 上一章、`r` 重抓、`Ctrl+K` 或 `/` 聚焦下方輸入框。
+- **視窗與欄寬調整**：拖曳左右側欄分隔線可自由縮放寬度（雙擊重設）；拖曳視窗四邊與四角可任意調整視窗尺寸。
+
+---
+
+## 資料目錄與自訂去廣告規則
+
+所有使用者資料預設儲存於 `~/.novel-reader/`（可透過環境變數 `NOVEL_READER_HOME` 覆寫）：
+- `library.db`：SQLite 書架、章節目錄與章節快取。
+- `settings.json`：行寬、字級、行距、主題、繁簡模式、偽裝風格與側邊欄寬度。
+- `ad_rules.txt`：自訂去廣告正規表達式（桌面版亦可直接在左側「排版與設定」編輯儲存）：
+
+```text
+# 以 # 開頭為註解，每行一條正規表達式
+特定廣告推廣詞
+^歡迎光臨.*小說網$
+```
+
+---
+
+## 專案結構與開發
+
+```text
+MoYuReader/
+├── docs/
+│   └── index.html              # GitHub Pages 互動式專案介紹與模擬器網頁
+├── src/novel_reader/
+│   ├── app.py                  # Textual 終端機 TUI 主程式
+│   ├── cli.py                  # CLI 進入點 (moyu-reader / novel-reader)
+│   ├── cleaner.py              # DOM + 正則廣告剔除引擎
+│   ├── formatter.py            # wcwidth 中文折行與 OpenCC 繁簡轉換
+│   ├── models.py               # 資料模型與 ReaderSettings 驗證
+│   ├── storage.py              # SQLite 書架／快取與 JSON 設定持久化
+│   ├── demo.py                 # 內建 3 章離線示範小說
+│   ├── scrapers/               # 站點適配器 (novel543 / czbooks / biquge / piaotia / generic)
+│   ├── screens/                # TUI 彈窗與老闆鍵畫面
+│   └── desktop/                # pywebview 仿 Claude 桌面應用程式
+│       ├── api.py              # Python 後端橋接與 Win32 無邊框縮放支援
+│       ├── main.py             # 桌面視窗進入點 (moyu-reader-app / novel-reader-app)
+│       └── ui/                 # index.html / style.css / app.js
+├── tests/                      # 單元與整合測試
+├── MoYuReader.bat              # Windows 一鍵無黑窗啟動批次檔
+├── MoYuReader.vbs              # Windows VBScript 啟動器
+├── launch_app.pyw              # GUI 子系統 pythonw 啟動引導腳本
+├── guide.html                  # 本地離線版互動說明書
+└── pyproject.toml
+```
+
+### 執行測試
+
+```bash
+uv run pytest -v
+```
+
+### 擴充新小說站點
+1. 在 `src/novel_reader/scrapers/` 新增繼承 `BaseSiteAdapter` 的類別，實作 `fetch_novel` 與 `fetch_chapter`（若支援站內搜尋則設定 `supports_search = True` 並實作 `search`）。
+2. 將新適配器註冊到 `src/novel_reader/scrapers/registry.py` 的 `ScraperRegistry.adapters`（放在 `GenericAdapter` 之前）。
+
+### 啟用 GitHub Pages 說明頁
+上傳至 GitHub 後，前往倉庫的 **Settings → Pages → Build and deployment**：
+- Source 選擇 **Deploy from a branch**
+- Branch 選擇 `main`，資料夾選擇 **`/docs`** 並儲存，即可透過 `https://<your-username>.github.io/MoYuReader/` 線上展示互動式使用指南。
+
+---
+
+## 免責聲明
+
+本專案僅供 Python TUI／WebView2 介面開發、網頁文字清洗與個人閱讀排版研究之用。使用時請遵守目標網站的使用條款與著作權規範，請勿用於大規模惡意爬取或商業用途，並請支持正版文學作品。

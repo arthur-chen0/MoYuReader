@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Claude</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="theme-eyecare">
+  <div class="app-shell">
+    <!-- 8-Direction Frameless Window Resize Grips -->
+    <div class="win-edge edge-n" data-edge="n"></div>
+    <div class="win-edge edge-s" data-edge="s"></div>
+    <div class="win-edge edge-w" data-edge="w"></div>
+    <div class="win-edge edge-e" data-edge="e"></div>
+    <div class="win-edge edge-nw" data-edge="nw"></div>
+    <div class="win-edge edge-ne" data-edge="ne"></div>
+    <div class="win-edge edge-sw" data-edge="sw"></div>
+    <div class="win-edge edge-se" data-edge="se"></div>
+
+    <!-- Unified Frameless Dark Claude Titlebar -->
+    <header class="topbar">
+      <!-- Zone 1: Aligned to 268px Left Sidebar width -->
+      <div class="topbar-sidebar-zone" id="topbar-sidebar-zone">
+        <button class="icon-btn" id="btn-toggle-sidebar" title="收合/展開左側欄">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/></svg>
+        </button>
+        <button class="icon-btn" id="btn-prev-top" title="上一章 (← / p)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <button class="icon-btn" id="btn-next-top" title="下一章 (→ / n)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+
+        <div class="mode-pill" role="group" aria-label="模式切換">
+          <button class="mode-pill-btn active" id="btn-mode-read" type="button" title="閱讀模式">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          </button>
+          <button class="mode-pill-btn" id="btn-mode-code" type="button" title="Code 偽裝模式 (F12)">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Zone 2: Center Title + Draggable Titlebar Spacer -->
+      <div class="topbar-center-zone">
+        <div class="topbar-title-group">
+          <span class="topbar-title pywebview-drag-region" id="topbar-title">MoYuReader</span>
+          <div class="dropdown-wrap">
+            <button class="icon-btn" id="btn-more-menu" title="更多操作">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>
+            </button>
+            <div class="dropdown-menu hidden" id="more-menu">
+              <button class="dropdown-item" data-action="reload">↻ 重新抓取本章</button>
+              <button class="dropdown-item" data-action="refresh-toc">⟳ 更新本書目錄</button>
+              <button class="dropdown-item" data-action="copy-chapter">⧉ 複製本章內文</button>
+              <button class="dropdown-item" data-action="demo">✦ 載入離線示範小說</button>
+            </div>
+          </div>
+        </div>
+        <div class="topbar-drag-spacer pywebview-drag-region" id="topbar-drag-area"></div>
+      </div>
+
+      <!-- Zone 3: Inspector Toggle + Native-Style Dark Window Controls -->
+      <div class="topbar-right-zone">
+        <button class="icon-btn" id="btn-toggle-inspector" title="收合/展開右側環境面板">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="15" y1="4" x2="15" y2="20"/></svg>
+        </button>
+        <div class="win-controls">
+          <button class="win-btn" id="btn-win-min" type="button" title="最小化">
+            <svg width="10" height="10" viewBox="0 0 10 10"><line x1="0" y1="5" x2="10" y2="5" stroke="currentColor" stroke-width="1.1"/></svg>
+          </button>
+          <button class="win-btn" id="btn-win-max" type="button" title="最大化 / 還原">
+            <svg width="10" height="10" viewBox="0 0 10 10" fill="none"><rect x="0.8" y="0.8" width="8.4" height="8.4" stroke="currentColor" stroke-width="1.1"/></svg>
+          </button>
+          <button class="win-btn win-btn-close" id="btn-win-close" type="button" title="關閉">
+            <svg width="10" height="10" viewBox="0 0 10 10"><line x1="1" y1="1" x2="9" y2="9" stroke="currentColor" stroke-width="1.1"/><line x1="9" y1="1" x2="1" y2="9" stroke="currentColor" stroke-width="1.1"/></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main 3-Pane Workspace -->
+    <div class="workspace">
+      <!-- Left Sidebar: ALL READER FUNCTIONS HERE -->
+      <aside class="sidebar" id="left-sidebar">
+        <nav class="side-nav" aria-label="功能選單">
+          <button class="side-nav-item active" data-panel="toc" type="button">
+            <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+            <span>章節目錄</span>
+          </button>
+          <button class="side-nav-item" data-panel="bookshelf" type="button">
+            <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            <span>我的書架</span>
+          </button>
+          <button class="side-nav-item" data-panel="search" type="button">
+            <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <span>搜尋 / 開啟網址</span>
+          </button>
+          <button class="side-nav-item" data-panel="settings" type="button">
+            <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09c-.658.003-1.25.396-1.51 1z"/></svg>
+            <span>排版與設定</span>
+          </button>
+          <div class="side-quick-row">
+            <button class="side-chip" id="btn-side-demo" type="button">離線示範</button>
+            <button class="side-chip" id="btn-side-boss" type="button">老闆鍵 (F12)</button>
+          </div>
+        </nav>
+
+        <!-- Left Sidebar Body -->
+        <div class="side-panel-body">
+          <!-- Panel 1: TOC -->
+          <section class="side-section" id="panel-toc">
+            <div class="side-section-header">
+              <span class="side-label" id="toc-book-label">章節目錄</span>
+              <button class="mini-btn" id="btn-toc-refresh" title="更新目錄">↻</button>
+            </div>
+            <input class="side-input" id="toc-filter" type="text" placeholder="過濾章節標題..." />
+            <div class="side-scroll-list" id="toc-list"></div>
+          </section>
+
+          <!-- Panel 2: Bookshelf -->
+          <section class="side-section hidden" id="panel-bookshelf">
+            <div class="side-section-header">
+              <span class="side-label">已收藏小說</span>
+              <span class="side-count" id="bookshelf-count">0</span>
+            </div>
+            <div class="side-scroll-list" id="bookshelf-list"></div>
+          </section>
+
+          <!-- Panel 3: Search / Open URL -->
+          <section class="side-section hidden" id="panel-search">
+            <div class="side-section-header">
+              <span class="side-label">搜尋或貼上網址</span>
+            </div>
+            <div class="search-box">
+              <input class="side-input" id="side-search-input" type="text" placeholder="書名關鍵字或 https://..." />
+              <button class="primary-btn" id="btn-side-search-go" type="button">開啟 / 搜尋</button>
+            </div>
+            <p class="side-hint">
+              支援 <strong>novel543.com</strong>、<strong>小說狂人</strong>、<strong>筆趣閣</strong>、<strong>飄天文學</strong> 與任意網址。（novel543 搜尋有驗證，請直接貼書頁網址）
+            </p>
+            <div class="side-status" id="side-search-status"></div>
+            <div class="side-scroll-list" id="side-search-results"></div>
+          </section>
+
+          <!-- Panel 4: Settings -->
+          <section class="side-section hidden" id="panel-settings">
+            <div class="side-section-header">
+              <span class="side-label">排版與閱讀設定</span>
+            </div>
+            <div class="side-scroll-list settings-scroll">
+              <div class="setting-group">
+                <label class="setting-label">字體大小 <span id="val-font-size">15px</span></label>
+                <div class="range-row">
+                  <button class="mini-btn" id="btn-font-dec" type="button">A-</button>
+                  <input type="range" id="set-font-size" min="12" max="28" step="1" value="15" />
+                  <button class="mini-btn" id="btn-font-inc" type="button">A+</button>
+                </div>
+              </div>
+
+              <div class="setting-group">
+                <label class="setting-label">行距 <span id="val-line-height">1.72</span></label>
+                <input type="range" id="set-line-height" min="1.3" max="2.5" step="0.05" value="1.72" />
+              </div>
+
+              <div class="setting-group">
+                <label class="setting-label">排版偽裝風格</label>
+                <select class="side-select" id="set-claude-style">
+                  <option value="rich">Claude 報告風（含假表格、條列、粗體與圖示）</option>
+                  <option value="light">輕度 Claude 風（分段落、條列與粗體，無表格）</option>
+                  <option value="plain">純淨小說排版（原始段落）</option>
+                </select>
+              </div>
+
+              <div class="setting-group">
+                <label class="setting-label">字體風格</label>
+                <select class="side-select" id="set-desktop-font">
+                  <option value="claude-sans">Claude Code 風格（Segoe UI + 思源黑體）</option>
+                  <option value="claude-serif">Claude 閱讀襯線（Georgia + 思源宋體）</option>
+                  <option value="system">系統微軟正黑體</option>
+                </select>
+              </div>
+
+              <div class="setting-group">
+                <label class="setting-label">閱讀欄寬</label>
+                <select class="side-select" id="set-desktop-width">
+                  <option value="claude">Claude 標準（700px）</option>
+                  <option value="wide">寬鬆閱讀（980px）</option>
+                  <option value="full">自動滿版（100%）</option>
+                  <option value="medium">集中閱讀（620px）</option>
+                </select>
+              </div>
+
+              <div class="setting-group">
+                <label class="setting-label">首行縮排</label>
+                <select class="side-select" id="set-indent">
+                  <option value="0">無縮排（Claude 風格）</option>
+                  <option value="2">標準兩字 (2)</option>
+                  <option value="4">寬鬆四字 (4)</option>
+                </select>
+              </div>
+
+              <div class="setting-group">
+                <label class="setting-label">段落間距</label>
+                <select class="side-select" id="set-spacing">
+                  <option value="0">緊湊 (0)</option>
+                  <option value="1">標準 (1)</option>
+                  <option value="2">寬鬆 (2)</option>
+                </select>
+              </div>
+
+              <div class="setting-group">
+                <label class="setting-label">繁簡轉換（OpenCC）</label>
+                <select class="side-select" id="set-zh">
+                  <option value="s2twp">簡轉繁（台灣慣用）</option>
+                  <option value="s2t">簡轉繁（標準）</option>
+                  <option value="t2s">繁轉簡</option>
+                  <option value="none">保持原文</option>
+                </select>
+              </div>
+
+              <div class="setting-group">
+                <label class="setting-label">內文色調</label>
+                <select class="side-select" id="set-theme">
+                  <option value="eyecare">Claude 護眼暖灰</option>
+                  <option value="dark">Claude 夜間深黑</option>
+                  <option value="minimal">低調摸魚灰</option>
+                  <option value="sepia">微暖羊皮紙字色</option>
+                </select>
+              </div>
+
+              <div class="setting-group">
+                <label class="setting-label">自訂去廣告規則 (ad_rules.txt)</label>
+                <textarea class="side-textarea" id="set-ad-rules" rows="4" placeholder="# 每行一條正規表達式"></textarea>
+                <button class="primary-btn" id="btn-save-rules" type="button" style="margin-top:6px;">儲存規則</button>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Bottom Left Account Bar -->
+        <div class="sidebar-footer">
+          <div class="avatar-circle">DU</div>
+          <div class="profile-meta">
+            <div class="profile-name">Dev User <span class="profile-org">- Local Workspace</span></div>
+            <div class="profile-sub" id="sidebar-progress">準備就緒</div>
+          </div>
+          <span class="chevron-muted">⌄</span>
+        </div>
+      </aside>
+
+      <div class="resizer" id="resizer-left" title="拖曳調整左側欄寬度（雙擊重設）"></div>
+
+      <!-- Center Reading / Claude Conversation Canvas -->
+      <main class="canvas-wrap">
+        <div class="canvas-scroll" id="reader-scroll">
+          <!-- Reading View -->
+          <article class="reading-container width-claude" id="reading-view">
+            <div class="chat-echo-row hidden" id="chat-echo-row">
+              <div class="user-bubble-static" id="chat-echo-text"></div>
+            </div>
+
+            <div class="disclosure-pill" id="chapter-meta-pill">
+              <span id="chapter-meta-text">等待載入章節</span>
+              <span class="chevron-muted">›</span>
+            </div>
+
+            <h1 class="chapter-heading" id="chapter-title">歡迎使用 MoYuReader</h1>
+            <div class="chapter-body" id="chapter-body">
+              <p>請從左側欄選擇「<strong>搜尋 / 開啟網址</strong>」、「<strong>我的書架</strong>」，或點擊「<strong>離線示範</strong>」開始閱讀。</p>
+              <p>您也可以直接在下方輸入框貼上 <code>https://www.novel543.com/...</code> 小說目錄或章節網址，程式會自動抓取、剔除廣告並以 Claude 介面排版呈現。</p>
+            </div>
+
+            <div class="chapter-nav-footer hidden" id="chapter-nav-footer">
+              <button class="ghost-nav-btn" id="btn-prev-bottom" type="button">‹ 上一章</button>
+              <button class="user-bubble-btn" id="btn-next-bottom" type="button">繼續閱讀下一章 ›</button>
+            </div>
+          </article>
+
+          <!-- Boss Key / Claude Code Disguise View -->
+          <article class="boss-container width-claude hidden" id="boss-view">
+            <div class="boss-section">
+              <ul class="boss-bullets">
+                <li>全部分支 <code>SYNC / CACHE_POLICY / retry_backoff</code> → 零命中</li>
+                <li>Issue Graph 查 <code>API-1042</code> 的關聯物件，沒有任何 ExternalPullRequest</li>
+              </ul>
+              <p>查過 <code>scheduler_worker.c</code> 的最新 commit 還是 <code>2c552c5 (CORE-208)</code>。</p>
+              <h3>版本號也對不上</h3>
+              <p><code>API-1048</code> 的文件寫「Service v1.4.2 之後的版本」，但 repo 裡<strong>沒有任何 commit 把版號設成 <code>0x010402</code></strong>，<code>origin/main</code> 的 <code>version.h</code> 還是 <code>0x010401 // v1.4.1</code>。</p>
+              <p>而 <code>Release/</code> 底下有 <code>service_v1.4.2.bin</code>，昨天 15:17 產出的。</p>
+              <h3>所以</h3>
+              <p>Alex 確實改完了而且跑過壓測 — build 檔在、開發紀錄寫得很完整 — <strong>但這三個 commit 還沒 push 上遠端倉庫</strong>。程式碼目前只存在本地工作區。</p>
+              <p>要讓這些進得來，得請 Alex 把 <code>feat/sync-v2</code> 分支推上去（或確認是不是推到別的 fork / remote 了）。</p>
+              <p class="muted-prompt">要我在這三張工單留言提醒 commit 還沒推上來嗎？ ›</p>
+            </div>
+
+            <div class="boss-user-row">
+              <div class="user-bubble-static">我自己跟他說</div>
+            </div>
+
+            <div class="disclosure-pill">Ran a command (1 failed) ›</div>
+            <div class="disclosure-pill">Added to memory › <span class="undo-link">Undo</span></div>
+
+            <div class="boss-section">
+              <p>好，那就交給你跟他說。</p>
+              <p>我把這個檢查步驟記下來了 —— 同樣的事已經發生兩次，以後再被問到「某功能做了沒」，我會在 git 查無結果時多查 <code>Release/*.bin</code> 和團隊 Wiki 開發紀錄再下結論，不會直接判斷「沒實作」。</p>
+            </div>
+          </article>
+        </div>
+
+        <!-- Bottom Composer Dock (Claude-matched centered 700px width) -->
+        <div class="composer-dock">
+          <div class="composer-inner width-claude" id="composer-inner">
+            <div class="composer-box">
+              <div class="composer-input-row">
+                <span class="plus-btn" id="btn-composer-help" title="輸入「下一章」、「上一章」、「第N章」、網址或 / 指令">+</span>
+                <input
+                  id="composer-input"
+                  type="text"
+                  placeholder="輸入「下一章」、「第N章」、貼上網址或 / 指令..."
+                />
+                <div class="composer-right-icons">
+                  <button class="composer-ico-btn" id="btn-composer-send" type="button" title="送出 (Enter)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+                  </button>
+                  <button class="composer-ico-btn" id="btn-composer-wave" type="button" title="下一章">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="4" y1="10" x2="4" y2="14"/><line x1="9" y1="6" x2="9" y2="18"/><line x1="14" y1="8" x2="14" y2="16"/><line x1="19" y1="11" x2="19" y2="13"/></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="composer-meta-row">
+              <div class="composer-meta-left">
+                <span class="meta-item" id="meta-book">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                  <span id="meta-book-text">core-api-service</span>
+                </span>
+                <span class="meta-item" id="meta-source">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+                  <span id="meta-source-text">Local</span>
+                </span>
+                <span class="meta-item" id="meta-branch">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>
+                  <span id="meta-branch-text">main</span>
+                </span>
+              </div>
+
+              <div class="composer-meta-right">
+                <button class="meta-btn" id="btn-quick-zh" type="button" title="切換繁簡">繁簡: 台灣慣用</button>
+                <span class="meta-model-label">Opus 5</span>
+                <span class="meta-effort-label">High</span>
+                <label class="claude-switch" title="切換老闆鍵偽裝模式 (F12)">
+                  <input type="checkbox" id="boss-switch" />
+                  <span class="claude-slider"></span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <div class="resizer" id="resizer-right" title="拖曳調整右側欄寬度（雙擊重設）"></div>
+
+      <!-- Right Sidebar (Claude Environment / Connectors / Changes) -->
+      <aside class="inspector" id="right-inspector">
+        <div class="inspector-section">
+          <div class="inspector-title">Environment</div>
+          <div class="insp-row">
+            <span class="insp-key">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+              <span>Local</span>
+            </span>
+            <button class="insp-link" id="btn-insp-save" type="button" title="儲存目前閱讀進度">Save</button>
+          </div>
+          <div class="insp-row">
+            <span class="insp-key insp-ellipsis">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+              <span id="insp-folder-name">core-api-service</span>
+              <span class="insp-path" id="insp-path-hint">· ~/workspace/core-api</span>
+            </span>
+          </div>
+          <div class="insp-row">
+            <span class="insp-key">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>
+              <span id="insp-branch-name">main</span>
+            </span>
+            <span class="insp-muted" id="insp-progress"></span>
+          </div>
+          <div class="insp-row">
+            <span class="insp-key">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+              <span>Instructions</span>
+            </span>
+            <button class="insp-link" id="btn-insp-rules" type="button" title="編輯去廣告規則">Add</button>
+          </div>
+          <div class="insp-row insp-row-btn" id="btn-insp-memory" title="點擊重新抓取本章">
+            <span class="insp-key">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+              <span>Memory</span>
+            </span>
+            <span class="insp-muted" id="insp-cache-badge"></span>
+          </div>
+        </div>
+
+        <div class="inspector-divider"></div>
+
+        <div class="inspector-section">
+          <div class="inspector-title">Connectors</div>
+          <div class="insp-row">
+            <span class="insp-key">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="#3b82f6"><path d="M12 2L3 20h6l3-6 3 6h6L12 2z"/></svg>
+              <span>Issue Tracker MCP</span>
+            </span>
+          </div>
+          <div class="insp-row">
+            <span class="insp-key">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>
+              <span>CI Pipeline</span>
+            </span>
+            <button class="insp-amber" id="btn-insp-reconnect" type="button" title="更新目前小說目錄">Reconnect</button>
+          </div>
+          <div class="insp-row">
+            <span class="insp-key">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><polygon points="12 3 21 19 3 19"/></svg>
+              <span>Metrics Hub</span>
+            </span>
+            <button class="insp-amber" id="btn-insp-connect" type="button" title="更新目前小說目錄">Connect</button>
+          </div>
+          <button class="insp-more-btn" id="btn-insp-more" type="button">Show more</button>
+          <div class="insp-extra hidden" id="insp-extra-list">
+            <div class="insp-row"><span class="insp-muted">novel543.com</span><span class="insp-ok">Ready</span></div>
+            <div class="insp-row"><span class="insp-muted">czbooks.net</span><span class="insp-ok">Ready</span></div>
+            <div class="insp-row"><span class="insp-muted">biquge / piaotia</span><span class="insp-ok">Ready</span></div>
+          </div>
+        </div>
+
+        <div class="inspector-divider"></div>
+
+        <div class="inspector-section">
+          <div class="inspector-title">Changes</div>
+          <div class="insp-row">
+            <span class="insp-key">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 3v12"/><circle cx="6" cy="18" r="3"/><path d="M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M15 6h-4a3 3 0 0 0-3 3v6"/></svg>
+              <span class="diff-add" id="insp-diff-add">+108,824</span>
+              <span class="diff-del" id="insp-diff-del">-0</span>
+            </span>
+            <button class="insp-commit-btn" id="btn-insp-commit" type="button" title="儲存進度並複製本章">Commit changes</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Toast Banner -->
+  <div class="toast hidden" id="toast"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

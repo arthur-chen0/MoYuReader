@@ -1,0 +1,169 @@
+"""Tests for the Claude-styled desktop application backend API and UI assets."""
+
+from pathlib import Path
+
+import httpx
+import pytest
+
+from novel_reader.desktop.api import DesktopApi
+from novel_reader.storage import Storage
+
+
+def test_desktop_ui_assets_exist_and_parse():
+    from bs4 import BeautifulSoup
+
+    ui_dir = Path(__file__).resolve().parent.parent / "src" / "novel_reader" / "desktop" / "ui"
+    html_file = ui_dir / "index.html"
+    css_file = ui_dir / "style.css"
+    js_file = ui_dir / "app.js"
+
+    assert html_file.exists()
+    assert css_file.exists()
+    assert js_file.exists()
+
+    soup = BeautifulSoup(html_file.read_text(encoding="utf-8"), "html.parser")
+    assert soup.title.string == "Claude"
+    assert soup.select_one("#left-sidebar") is not None
+    assert soup.select_one("#panel-toc") is not None
+    assert soup.select_one("#panel-bookshelf") is not None
+    assert soup.select_one("#panel-search") is not None
+    assert soup.select_one("#panel-settings") is not None
+    assert soup.select_one("#boss-view") is not None
+    assert soup.select_one("#composer-input") is not None
+    assert soup.select_one("#composer-inner") is not None
+    assert soup.select_one("#btn-win-min") is not None
+    assert soup.select_one("#btn-win-max") is not None
+    assert soup.select_one("#btn-win-close") is not None
+    assert soup.select_one(".pywebview-drag-region") is not None
+    assert soup.select_one("#resizer-left") is not None
+    assert soup.select_one("#resizer-right") is not None
+    assert soup.select_one("#set-desktop-font") is not None
+    assert soup.select_one("#set-claude-style") is not None
+    edges = {el.get("data-edge") for el in soup.select(".win-edge")}
+    assert edges == {"n", "s", "e", "w", "ne", "nw", "se", "sw"}
+    assert soup.select_one("#chat-echo-row") is not None
+    assert soup.select_one("#chat-echo-text") is not None
+
+    css_text = css_file.read_text(encoding="utf-8")
+    assert ".claude-table" in css_text
+
+    js_text = js_file.read_text(encoding="utf-8")
+    assert "下一章" in js_text
+    assert "上一章" in js_text
+    assert "jumpToChapterNumber" in js_text
+    assert "renderClaudeFormattedBody" in js_text
+
+    inspector = soup.select_one("#right-inspector")
+    assert inspector is not None
+    assert "hidden" not in (inspector.get("class") or [])
+    insp_text = inspector.get_text(" ", strip=True)
+    assert "Environment" in insp_text
+    assert "Connectors" in insp_text
+    assert "Changes" in insp_text
+    assert soup.select_one("#btn-insp-commit") is not None
+
+
+def test_desktop_api_demo_progress_settings_and_ad_rules(tmp_path):
+    store = Storage(data_dir=tmp_path)
+    api = DesktopApi(storage=store, demo=True)
+
+    init_state = api.get_init_state()
+    assert init_state["ok"] is True
+    assert init_state["settings"]["desktop_width"] == "claude"
+    assert init_state["settings"]["desktop_indent"] == 0
+    assert init_state["settings"]["desktop_font"] == "claude-sans"
+    assert init_state["settings"]["claude_style"] == "rich"
+    assert init_state["active_book"] is not None
+    assert len(init_state["chapters"]) == 3
+    assert init_state["chapter"]["index"] == 0
+    assert "青銅羅盤" in "\n".join(init_state["chapter"]["paragraphs"])
+
+    book_id = init_state["active_book"]["book_id"]
+
+    # Switch chapter and save scroll position
+    ch2 = api.load_chapter(book_id, 1)
+    assert ch2["ok"] is True
+    assert ch2["chapter"]["index"] == 1
+    api.save_scroll(book_id, 1, ch2["chapter"]["raw_title"], 240.5)
+
+    reopened = api.open_book(book_id)
+    assert reopened["ok"] is True
+    assert reopened["chapter"]["index"] == 1
+    assert reopened["active_book"]["scroll_y"] == 240.5
+
+    # Update desktop typography and OpenCC conversion settings
+    updated = api.update_settings(
+        {
+            "font_size": 20,
+            "line_height": 2.1,
+            "desktop_width": "medium",
+            "zh_convert": "t2s",
+        }
+    )
+    assert updated["settings"]["font_size"] == 20
+    assert updated["settings"]["line_height"] == 2.1
+    assert updated["settings"]["desktop_width"] == "medium"
+
+    # Sidebar widths persistence & clamping
+    sb_res = api.update_settings({"left_sidebar_width": 340, "right_sidebar_width": 220})
+    assert sb_res["settings"]["left_sidebar_width"] == 340
+    assert sb_res["settings"]["right_sidebar_width"] == 220
+
+    clamped = api.update_settings({"left_sidebar_width": 50, "right_sidebar_width": 900, "desktop_font": "claude-serif", "claude_style": "light"})
+    assert clamped["settings"]["left_sidebar_width"] == 180
+    assert clamped["settings"]["right_sidebar_width"] == 480
+    assert clamped["settings"]["desktop_font"] == "claude-serif"
+    assert clamped["settings"]["claude_style"] == "light"
+
+    invalid_style = api.update_settings({"claude_style": "bogus"})
+    assert invalid_style["settings"]["claude_style"] == "rich"
+
+    ch2_simp = api.load_chapter(book_id, 1)
+    assert "拾光书屋" in "\n".join(ch2_simp["chapter"]["paragraphs"])
+
+    # Custom ad rules persistence
+    rules_res = api.save_custom_ad_rules("# test\n自訂廣告詞\n")
+    assert rules_res["ok"] is True
+    assert "自訂廣告詞" in rules_res["custom_ad_rules"]
+
+    # Delete book
+    del_res = api.delete_book(book_id)
+    assert del_res["ok"] is True
+    assert del_res["books"] == []
+
+    # Resize API returns ok=False cleanly when invalid edge or no live window
+    assert api.win_start_resize("invalid")["ok"] is False
+    assert api.win_start_resize("se")["ok"] is False
+
+
+def test_desktop_api_open_novel543_url_mocked(tmp_path):
+    def handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        if url.endswith("/0205713425/"):
+            return httpx.Response(
+                200,
+                text='<meta name="og:novel:author" content="作者甲"/><h1>測試書籍</h1>',
+            )
+        if url.endswith("/0205713425/dir"):
+            return httpx.Response(
+                200,
+                text='<ul class="all"><li><a href="/0205713425/1_1.html">第1章 開端</a></li></ul>',
+            )
+        return httpx.Response(
+            200,
+            text="""
+            <h1>第1章 開端</h1>
+            <div class="content py-5">
+                <div class="gadBlock" data-ad="x">廣告</div>
+                <p>第1章 開端清晨微風拂面。</p>
+            </div>
+            """,
+        )
+
+    store = Storage(data_dir=tmp_path)
+    api = DesktopApi(storage=store, transport=httpx.MockTransport(handler))
+    res = api.open_url("https://www.novel543.com/0205713425/")
+    assert res["ok"] is True
+    assert res["active_book"]["title"] == "測試書籍"
+    assert res["active_book"]["author"] == "作者甲"
+    assert res["chapter"]["paragraphs"] == ["清晨微風拂面。"]

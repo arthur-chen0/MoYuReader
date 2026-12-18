@@ -1,0 +1,1149 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MoYuReader — 終端機 &amp; 仿 Claude 介面中文小說閱讀器</title>
+  <style>
+    :root {
+      --bg: #111211;
+      --surface: #181817;
+      --surface-2: #222220;
+      --border: #2c2c29;
+      --border-strong: #3d3d38;
+      --text: #e8e6e3;
+      --body: #d9d6cf;
+      --muted: #989690;
+      --dim: #6f6d67;
+      --accent: #6aa2ff;
+      --accent-soft: rgba(106, 162, 255, 0.14);
+      --green: #3fb950;
+      --amber: #d9934c;
+      --red: #f85149;
+      --radius: 12px;
+      --mono: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+      --sans: "Segoe UI", "Noto Sans TC", "Microsoft JhengHei UI", "PingFang TC", system-ui, sans-serif;
+    }
+
+    body.light-page {
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --surface-2: #eef1f5;
+      --border: #d8dee6;
+      --border-strong: #c2cbd6;
+      --text: #1f242c;
+      --body: #323944;
+      --muted: #5a6575;
+      --dim: #7b8696;
+      --accent: #1d4ed8;
+      --accent-soft: rgba(29, 78, 216, 0.1);
+      --green: #15803d;
+      --amber: #b45309;
+      --red: #b91c1c;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    /* Top Nav */
+    .topnav {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      backdrop-filter: blur(10px);
+      background: rgba(17, 18, 17, 0.88);
+      border-bottom: 1px solid var(--border);
+    }
+    body.light-page .topnav {
+      background: rgba(246, 247, 249, 0.9);
+    }
+    .nav-inner {
+      max-width: 1140px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      font-weight: 700;
+      font-size: 1.05rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .brand-badge {
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid var(--accent);
+    }
+    .nav-links {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      align-items: center;
+      font-size: 0.9rem;
+    }
+    .nav-links a { color: var(--muted); font-weight: 500; }
+    .nav-links a:hover { color: var(--text); text-decoration: none; }
+
+    .btn-pill {
+      cursor: pointer;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-family: var(--sans);
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .btn-pill:hover { border-color: var(--accent); }
+    .btn-pill.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    /* Main Layout */
+    main {
+      max-width: 1140px;
+      margin: 0 auto;
+      padding: 28px 20px 64px;
+    }
+    section { margin-top: 52px; }
+    h1 {
+      font-size: clamp(1.85rem, 3.2vw, 2.55rem);
+      line-height: 1.24;
+      margin: 0 0 12px;
+    }
+    h2 {
+      font-size: 1.42rem;
+      margin: 0 0 16px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    h3 { margin: 0 0 8px; font-size: 1.06rem; }
+    p { margin: 0 0 12px; color: var(--body); }
+    .muted { color: var(--muted); }
+    code {
+      font-family: var(--mono);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 1px 5px;
+      border-radius: 5px;
+      font-size: 0.88em;
+    }
+
+    /* Hero */
+    .hero {
+      background: linear-gradient(140deg, var(--surface) 0%, var(--surface-2) 100%);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px 28px;
+    }
+    .tag-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 16px;
+    }
+    .tag {
+      font-size: 0.82rem;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    /* Grids & Cards */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 16px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+    }
+    .card ul {
+      margin: 8px 0 0;
+      padding-left: 18px;
+      color: var(--muted);
+      font-size: 0.93rem;
+    }
+    .card li { margin-bottom: 5px; }
+
+    /* Code Copy Cards */
+    .cmd-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+    }
+    .cmd-label {
+      font-size: 0.88rem;
+      font-weight: 600;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    pre {
+      margin: 0;
+      padding: 11px 13px;
+      border-radius: 8px;
+      background: #0b0c0d;
+      color: #d7e2ee;
+      font-family: var(--mono);
+      font-size: 0.85rem;
+      overflow-x: auto;
+      line-height: 1.55;
+      border: 1px solid #25272b;
+    }
+    .copy-btn {
+      cursor: pointer;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 0.78rem;
+      padding: 3px 10px;
+      border-radius: 6px;
+      font-family: var(--sans);
+      flex-shrink: 0;
+    }
+    .copy-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* Interactive Demo Switcher */
+    .mode-switch-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .hidden { display: none !important; }
+
+    /* Mock Claude Desktop App Frame */
+    .claude-frame {
+      border: 1px solid #2c2c2a;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #1f1f1d;
+      color: #e8e6e3;
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.34);
+    }
+    .claude-topbar {
+      height: 36px;
+      background: #171716;
+      border-bottom: 1px solid #2a2a28;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      font-size: 12.5px;
+      color: #989690;
+    }
+    .claude-top-left { display: flex; align-items: center; gap: 10px; }
+    .claude-top-title { color: #e8e6e3; font-weight: 500; }
+    .claude-win-dots { display: flex; gap: 12px; font-size: 12px; color: #8f8d88; }
+    .claude-workspace {
+      display: grid;
+      grid-template-columns: 220px 1fr 220px;
+      min-height: 410px;
+    }
+    @media (max-width: 900px) {
+      .claude-workspace { grid-template-columns: 1fr; }
+      .claude-side, .claude-insp { display: none; }
+    }
+    .claude-side, .claude-insp {
+      background: #171716;
+      padding: 12px;
+      font-size: 12px;
+    }
+    .claude-side { border-right: 1px solid #2a2a28; }
+    .claude-insp { border-left: 1px solid #2a2a28; }
+    .cl-nav-item {
+      padding: 6px 8px;
+      border-radius: 6px;
+      color: #8f8d88;
+      margin-bottom: 2px;
+    }
+    .cl-nav-item.active { background: #2b2b29; color: #e8e6e3; font-weight: 500; }
+    .cl-toc-title {
+      margin: 12px 0 6px;
+      padding-top: 10px;
+      border-top: 1px solid #2a2a28;
+      font-size: 11px;
+      color: #6f6d67;
+    }
+    .cl-toc-row {
+      padding: 4px 7px;
+      border-radius: 5px;
+      color: #8f8d88;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .cl-toc-row.active { background: #2b2b29; color: #e8e6e3; }
+
+    .claude-center {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 16px 24px 12px;
+      background: #1f1f1d;
+    }
+    .claude-prose {
+      max-width: 620px;
+      width: 100%;
+      margin: 0 auto;
+      font-size: 13.5px;
+      line-height: 1.68;
+      color: #e2e0da;
+    }
+    .claude-user-echo {
+      display: flex;
+      justify-content: flex-end;
+      margin-bottom: 10px;
+    }
+    .claude-bubble {
+      background: #2e2e2b;
+      border: 1px solid #3a3a37;
+      border-radius: 10px;
+      padding: 6px 12px;
+      font-size: 12.5px;
+      color: #e8e6e3;
+    }
+    .cl-h3 { font-size: 13.5px; font-weight: 700; color: #f0eee9; margin: 12px 0 6px; }
+    .cl-ul { margin: 4px 0 10px; padding-left: 18px; }
+    .cl-ul li { margin-bottom: 5px; }
+    .cl-ticket { color: #6b9eff; margin-right: 5px; font-weight: 500; }
+    .cl-chip {
+      display: inline-block;
+      background: #282826;
+      border: 1px solid #353532;
+      border-radius: 4px;
+      padding: 0 5px;
+      font-size: 11px;
+      font-family: var(--mono);
+      color: #c9c7c1;
+      margin-left: 4px;
+    }
+    .cl-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 10px 0;
+      font-size: 11.5px;
+    }
+    .cl-table th {
+      text-align: left;
+      padding: 5px 8px;
+      border-bottom: 1px solid #363632;
+      color: #f0eee9;
+    }
+    .cl-table td {
+      padding: 5px 8px;
+      border-bottom: 1px solid #2a2a27;
+      color: #dcdad5;
+    }
+    .claude-composer-mock {
+      max-width: 620px;
+      width: 100%;
+      margin: 12px auto 0;
+    }
+    .claude-input-box {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      background: #262624;
+      border: 1px solid #3a3a37;
+      border-radius: 10px;
+      padding: 7px 10px;
+    }
+    .claude-input-box input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: #e8e6e3;
+      outline: none;
+      font-family: var(--sans);
+      font-size: 12.5px;
+    }
+    .claude-meta-foot {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #8f8d88;
+      margin-top: 5px;
+      padding: 0 4px;
+    }
+
+    .insp-h { font-size: 11px; color: #66645f; margin: 4px 0 6px; }
+    .insp-item { display: flex; justify-content: space-between; padding: 3px 0; color: #dcdad5; }
+    .insp-div { height: 1px; background: #2a2a28; margin: 9px 0; }
+    .insp-amber { color: #d9934c; }
+    .insp-green { color: #3fb950; font-family: var(--mono); }
+
+    /* Mock Terminal TUI Frame */
+    .terminal-frame {
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+      font-family: var(--mono);
+    }
+    .terminal-titlebar {
+      background: #1c2128;
+      color: #9ba7b4;
+      padding: 8px 14px;
+      font-size: 0.8rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .dots { display: flex; gap: 6px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+    .dot.r { background: #f87171; }
+    .dot.y { background: #fbbf24; }
+    .dot.g { background: #4ade80; }
+    .tui-screen {
+      min-height: 300px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .tui-bar {
+      padding: 6px 14px;
+      font-size: 0.8rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tui-body {
+      padding: 16px 20px;
+      font-size: 0.9rem;
+      line-height: 1.75;
+      white-space: pre-wrap;
+    }
+    .tui-ad-raw { color: #f87171; text-decoration: underline wavy #f87171; }
+    .tui-hidden-raw { background: rgba(248, 113, 113, 0.18); color: #fca5a5; padding: 0 4px; border-radius: 4px; }
+
+    .tui-eyecare { background: #1b2620; color: #d4e4d8; }
+    .tui-eyecare .tui-bar { background: #141d18; color: #8fd4a4; }
+    .tui-dark { background: #121417; color: #cfd6df; }
+    .tui-dark .tui-bar { background: #0c0e11; color: #7aa2f7; }
+    .tui-sepia { background: #f4ecd8; color: #3b2f23; }
+    .tui-sepia .tui-bar { background: #e6dcc3; color: #7a4b1e; }
+    .tui-light { background: #fafafa; color: #222222; }
+    .tui-light .tui-bar { background: #eaeaea; color: #1a5fb4; }
+    .tui-minimal { background: #0d0d0d; color: #9a9a9a; }
+    .tui-minimal .tui-bar { background: #0d0d0d; color: #666666; }
+    .tui-boss { background: #0c0c0c; color: #cccccc; }
+    .tui-boss .tui-bar { display: none; }
+
+    /* Pills & Tables */
+    .pill-ok {
+      display: inline-block;
+      font-size: 0.74rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(63, 185, 80, 0.14);
+      color: var(--green);
+      border: 1px solid rgba(63, 185, 80, 0.35);
+    }
+    .pill-warn {
+      display: inline-block;
+      font-size: 0.74rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(217, 147, 76, 0.14);
+      color: var(--amber);
+      border: 1px solid rgba(217, 147, 76, 0.35);
+    }
+    .filter-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    table.ref-table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    table.ref-table th, table.ref-table td {
+      text-align: left;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.91rem;
+    }
+    table.ref-table th {
+      background: var(--surface-2);
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.84rem;
+    }
+    table.ref-table tr:last-child td { border-bottom: none; }
+    kbd {
+      display: inline-block;
+      padding: 2px 7px;
+      font-family: var(--mono);
+      font-size: 0.81rem;
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
+      border-bottom-width: 2px;
+      border-radius: 6px;
+      color: var(--text);
+    }
+
+    details {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+      margin-bottom: 10px;
+    }
+    summary { cursor: pointer; font-weight: 600; list-style: none; }
+    summary::-webkit-details-marker { display: none; }
+    summary::before { content: "▸ "; color: var(--accent); }
+    details[open] summary::before { content: "▾ "; }
+    details p { margin-top: 10px; margin-bottom: 0; color: var(--muted); }
+
+    footer {
+      margin-top: 56px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.85rem;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <header class="topnav">
+    <div class="nav-inner">
+      <div class="brand">
+        <span>MoYuReader</span>
+        <span class="brand-badge">v0.1.0</span>
+      </div>
+      <nav class="nav-links">
+        <a href="#overview">雙版本特色</a>
+        <a href="#interactive">互動模擬器</a>
+        <a href="#install">安裝啟動</a>
+        <a href="#sites">支援網站</a>
+        <a href="#shortcuts">快捷鍵與指令</a>
+        <a href="#advanced">架構與設定</a>
+        <a href="#faq">FAQ</a>
+        <button class="btn-pill" id="page-theme-btn" type="button">切換淺色頁面</button>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero -->
+    <section class="hero" style="margin-top: 0;">
+      <h1>MoYuReader（摸魚閱讀器）— 終端機 &amp; 仿 Claude 介面中文小說閱讀器</h1>
+      <p class="muted">
+        結合多站點網路爬蟲、多層廣告剔除、中文欄寬與避頭點排版、OpenCC 即時繁簡轉換、SQLite 書架快取與一鍵老闆鍵。提供 <strong>全螢幕終端機 TUI</strong> 與 <strong>無邊框仿 Claude 桌面視窗</strong> 兩種版本。
+      </p>
+      <div class="tag-row">
+        <span class="tag">Textual 終端機滿版 TUI</span>
+        <span class="tag">pywebview 仿 Claude 桌面版</span>
+        <span class="tag">DOM + 正則多層去廣告</span>
+        <span class="tag">Claude 報告風偽裝排版</span>
+        <span class="tag">自然語言對話換章</span>
+        <span class="tag">OpenCC 繁簡即時轉換</span>
+      </div>
+    </section>
+
+    <!-- Dual Version Overview -->
+    <section id="overview">
+      <h2>1. 雙版本特色比較</h2>
+      <div class="grid-2">
+        <div class="card">
+          <h3>終端機 TUI 版（<code>moyu-reader</code>）</h3>
+          <p class="muted">輕量跨平台終端機全螢幕閱讀體驗，純鍵盤高效率操作。</p>
+          <ul>
+            <li>靠左自適應滿版排版（依視窗欄寬自動重排，不留左右大塊空白）</li>
+            <li><code>wcwidth</code> 中英混排寬度計算＋中文避頭點／避尾點折行</li>
+            <li>5 種護眼／深色／羊皮紙／低調灰黑配色主題</li>
+            <li><code>F12</code> / <code>Ctrl+B</code> / <code>Esc</code> 一鍵切換 <code>pytest</code>／編譯／API 日誌老闆鍵</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>仿 Claude 桌面版（<code>moyu-reader-app</code>）</h3>
+          <p class="muted">模擬 Claude Desktop 深色三欄介面，所有功能集中於左側欄。</p>
+          <ul>
+            <li>無邊框深色標題列＋八方向視窗拖曳縮放＋左右側欄拖曳調整寬度</li>
+            <li><strong>Claude 報告風偽裝排版</strong>：穿插條列清單、工單標籤、粗體與假進度表格</li>
+            <li><strong>自然語言對話換章</strong>：底部輸入框打「下一章」、「第200章」直接跳轉</li>
+            <li><strong>F12 老闆鍵</strong>：瞬間切為完整的技術除錯對話畫面</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Preview -->
+    <section id="interactive">
+      <h2>2. 雙介面互動模擬器</h2>
+      <p class="muted">切換下方頁籤，直接在網頁上試玩 <strong>仿 Claude 桌面版（含對話輸入框試打「下一章」）</strong> 或 <strong>終端機 TUI 版</strong>。</p>
+
+      <div class="mode-switch-bar">
+        <button class="btn-pill active" id="tab-claude-demo" type="button">仿 Claude 桌面版模擬</button>
+        <button class="btn-pill" id="tab-tui-demo" type="button">終端機 TUI 模擬</button>
+      </div>
+
+      <!-- Tab 1: Claude Desktop Simulator -->
+      <div id="sim-claude">
+        <div class="mode-switch-bar">
+          <button class="btn-pill active" data-cl-style="rich" type="button">Claude 報告風（含假表格/條列/粗體）</button>
+          <button class="btn-pill" data-cl-style="plain" type="button">純淨小說排版</button>
+          <button class="btn-pill" data-cl-style="boss" type="button">老闆鍵偽裝畫面 (F12)</button>
+        </div>
+
+        <div class="claude-frame">
+          <div class="claude-topbar">
+            <div class="claude-top-left">
+              <span>☰</span>
+              <span>‹</span>
+              <span>›</span>
+              <span style="background:#2b2b29;color:#e8e6e3;padding:2px 8px;border-radius:5px;">閱讀 / &lt;/&gt;</span>
+              <span class="claude-top-title" id="sim-cl-title">第1章 星海初醒 — 星海漫遊記</span>
+            </div>
+            <div class="claude-win-dots">
+              <span>◨</span>
+              <span>—</span>
+              <span>□</span>
+              <span>✕</span>
+            </div>
+          </div>
+
+          <div class="claude-workspace">
+            <aside class="claude-side">
+              <div class="cl-nav-item active">☰ 章節目錄</div>
+              <div class="cl-nav-item">◫ 我的書架</div>
+              <div class="cl-nav-item">⌕ 搜尋 / 開啟網址</div>
+              <div class="cl-nav-item">⚙ 排版與設定</div>
+              <div class="cl-toc-title">星海漫遊記 (3)</div>
+              <div class="cl-toc-row active" id="sim-toc-0">第1章 星海初醒</div>
+              <div class="cl-toc-row" id="sim-toc-1">第2章 舊城書店的密室</div>
+              <div class="cl-toc-row" id="sim-toc-2">第3章 午夜鐘聲與星圖</div>
+            </aside>
+
+            <div class="claude-center">
+              <div class="claude-prose" id="sim-cl-body"></div>
+
+              <div class="claude-composer-mock">
+                <div class="claude-input-box">
+                  <span style="color:#8f8d88;">+</span>
+                  <input id="sim-cl-input" type="text" placeholder="試著輸入：下一章、上一章、純淨模式、報告模式..." />
+                  <button class="copy-btn" id="sim-cl-send" type="button">送出</button>
+                </div>
+                <div class="claude-meta-foot">
+                  <span id="sim-cl-foot-left">📁 星海漫遊記 · 💻 Local · ⑂ Ch 1/3</span>
+                  <span>繁簡: 台灣慣用 · Opus 5 High</span>
+                </div>
+              </div>
+            </div>
+
+            <aside class="claude-insp">
+              <div class="insp-h">Environment</div>
+              <div class="insp-item"><span>💻 Local</span><span style="color:#e8e6e3;">Save</span></div>
+              <div class="insp-item"><span>📁 core-service</span><span style="color:#66645f;">main</span></div>
+              <div class="insp-item"><span>📄 Instructions</span><span>Add</span></div>
+              <div class="insp-item"><span>🕒 Memory</span><span style="color:#66645f;">Cached</span></div>
+              <div class="insp-div"></div>
+              <div class="insp-h">Connectors</div>
+              <div class="insp-item"><span>Issue Tracker</span><span></span></div>
+              <div class="insp-item"><span>Cloud Sync</span><span class="insp-amber">Reconnect</span></div>
+              <div class="insp-item"><span>Metrics MCP</span><span class="insp-amber">Connect</span></div>
+              <div class="insp-div"></div>
+              <div class="insp-h">Changes</div>
+              <div class="insp-item"><span class="insp-green" id="sim-cl-diff">+1,420 -0</span><span style="border:1px solid #3a3a37;padding:1px 6px;border-radius:5px;font-size:11px;">Commit</span></div>
+            </aside>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 2: Terminal TUI Simulator -->
+      <div class="hidden" id="sim-tui">
+        <div class="mode-switch-bar">
+          <button class="btn-pill active" data-tui-theme="eyecare" type="button">護眼綠</button>
+          <button class="btn-pill" data-tui-theme="dark" type="button">夜間深色</button>
+          <button class="btn-pill" data-tui-theme="sepia" type="button">暖羊皮紙</button>
+          <button class="btn-pill" data-tui-theme="light" type="button">日間淺白</button>
+          <button class="btn-pill" data-tui-theme="minimal" type="button">低調灰黑</button>
+          <span style="flex:1;"></span>
+          <button class="btn-pill" id="toggle-raw-btn" type="button">查看去廣告前原貌</button>
+          <button class="btn-pill" id="toggle-boss-btn" type="button">模擬老闆鍵 (F12)</button>
+        </div>
+
+        <div class="terminal-frame">
+          <div class="terminal-titlebar">
+            <div class="dots"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span></div>
+            <span>Terminal — uv run novel-reader</span>
+            <span id="preview-mode-label">清潔滿版模式</span>
+          </div>
+          <div class="tui-screen tui-eyecare" id="tui-screen">
+            <div class="tui-bar">《靈氣復甦：返鄉帶家族橫推萬族》  |  第385章 北冥之樞  |  [385/385]  |  寬:滿版  |  簡轉繁（台灣慣用）</div>
+            <div class="tui-body" id="tui-body"></div>
+            <div class="tui-bar">n/p 換章 | j/k/Space 捲動 | t 目錄 | l 書架 | s 搜尋/網址 | o 設定 | [/] 寬度 | c 繁簡 | m 主題 | F12 老闆鍵 | q 離開</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Install & Quick Start -->
+    <section id="install">
+      <h2>3. 安裝與啟動方式</h2>
+      <div class="grid-2">
+        <div class="cmd-card">
+          <div class="cmd-label">
+            <span>① 下載專案並安裝依賴（使用 uv）</span>
+            <button class="copy-btn" data-copy="git clone https://github.com/<your-username>/MoYuReader.git&#10;cd MoYuReader&#10;uv sync">複製指令</button>
+          </div>
+          <pre>git clone https://github.com/&lt;your-username&gt;/MoYuReader.git
+cd MoYuReader
+uv sync</pre>
+        </div>
+
+        <div class="cmd-card">
+          <div class="cmd-label">
+            <span>② 離線示範體驗（TUI 版 / 桌面版）</span>
+            <button class="copy-btn" data-copy="uv run moyu-reader --demo&#10;# 或啟動仿 Claude 桌面版：&#10;uv run moyu-reader-app --demo">複製指令</button>
+          </div>
+          <pre>uv run moyu-reader --demo
+# 或啟動仿 Claude 桌面版：
+uv run moyu-reader-app --demo</pre>
+        </div>
+
+        <div class="cmd-card">
+          <div class="cmd-label">
+            <span>③ 直接開啟指定小說網址（例：novel543）</span>
+            <button class="copy-btn" data-copy='uv run moyu-reader-app "https://www.novel543.com/0205713425/"'>複製指令</button>
+          </div>
+          <pre>uv run moyu-reader-app "https://www.novel543.com/0205713425/"</pre>
+        </div>
+
+        <div class="cmd-card">
+          <div class="cmd-label">
+            <span>④ Windows 無黑色命令列啟動桌面版</span>
+            <button class="copy-btn" data-copy="MoYuReader.vbs&#10;# 或雙擊 MoYuReader.bat">複製指令</button>
+          </div>
+          <pre># 雙擊專案根目錄的 MoYuReader.vbs 或 MoYuReader.bat
+# 會透過底層 GUI 版 pythonw.exe + launch_app.pyw 靜默啟動</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- Supported Sites -->
+    <section id="sites">
+      <h2>4. 支援的小說網站</h2>
+      <div class="grid-3">
+        <div class="card">
+          <h3>稷下書院 (novel543.com)</h3>
+          <p><span class="pill-ok">網址直讀＋分頁合併</span> <span class="pill-warn">搜尋頁有驗證</span></p>
+          <p class="muted">自動解析 <code>/dir</code> 完整正序目錄，將 <code>(1/2)</code> 與 <code>(2/2)</code> 合併為完整章節並剔除廣告；因搜尋頁有 Cloudflare 驗證，建議直接貼書頁網址。</p>
+        </div>
+        <div class="card">
+          <h3>小說狂人 (czbooks.net)</h3>
+          <p><span class="pill-ok">關鍵字搜尋</span> <span class="pill-ok">目錄與正文</span></p>
+          <p class="muted">支援內建書名搜尋與完整章節目錄抓取，自動過濾網站提示與隱藏節點。</p>
+        </div>
+        <div class="card">
+          <h3>筆趣閣系 (Biquge)</h3>
+          <p><span class="pill-ok">關鍵字搜尋</span> <span class="pill-ok">分頁縫合</span></p>
+          <p class="muted">自動略過目錄頂端重複最新章節區塊，支援 <code>_2.html</code> 分頁章節合併。</p>
+        </div>
+        <div class="card">
+          <h3>飄天文學 (piaotia.com)</h3>
+          <p><span class="pill-ok">GBK 自動解碼</span> <span class="pill-ok">目錄轉跳</span></p>
+          <p class="muted">支援 <code>/bookinfo/</code> 與 <code>/html/</code> 頁面，自動處理 GB18030／GBK 編碼。</p>
+        </div>
+        <div class="card">
+          <h3>通用網址解析器 (Generic)</h3>
+          <p><span class="pill-ok">任意網站保底</span></p>
+          <p class="muted">以啟發式文字密度與連結比例演算法定位正文容器，並自動識別上下章連結。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Shortcuts & Commands -->
+    <section id="shortcuts">
+      <h2>5. 快捷鍵與對話指令總覽</h2>
+      <div class="filter-tabs" id="shortcut-tabs">
+        <button class="btn-pill active" data-cat="all">全部</button>
+        <button class="btn-pill" data-cat="chat">桌面對話指令</button>
+        <button class="btn-pill" data-cat="scroll">閱讀與章節</button>
+        <button class="btn-pill" data-cat="library">書架與搜尋</button>
+        <button class="btn-pill" data-cat="style">排版與外觀</button>
+        <button class="btn-pill" data-cat="boss">老闆鍵</button>
+      </div>
+      <table class="ref-table" id="shortcut-table">
+        <thead>
+          <tr>
+            <th style="width: 260px;">指令 / 按鍵</th>
+            <th>功能說明</th>
+            <th style="width: 140px;">分類</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <!-- Architecture & Config -->
+    <section id="advanced">
+      <h2>6. 專案架構與自訂規則</h2>
+      <div class="grid-2">
+        <div class="card">
+          <h3>資料儲存與快取（<code>~/.novel-reader/</code>）</h3>
+          <ul>
+            <li><code>library.db</code>：SQLite 書架進度、章節目錄與已清洗章節快取。</li>
+            <li><code>settings.json</code>：儲存字級、行距、欄寬、配色、OpenCC 模式與左右側欄寬度。</li>
+            <li><code>ad_rules.txt</code>：自訂正規表達式廣告過濾規則（可用環境變數 <code>NOVEL_READER_HOME</code> 指定路徑）。</li>
+          </ul>
+        </div>
+        <div class="cmd-card">
+          <div class="cmd-label">
+            <span>自訂廣告規則範例（ad_rules.txt）</span>
+            <button class="copy-btn" data-copy="# 以 # 開頭為註解，每行一條正規表達式&#10;特定網站推廣詞&#10;^歡迎光臨.*小說網$">複製範例</button>
+          </div>
+          <pre># 以 # 開頭為註解，每行一條正規表達式
+特定網站推廣詞
+^歡迎光臨.*小說網$</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section id="faq">
+      <h2>7. 常見問題</h2>
+      <details>
+        <summary>如何把這個介紹頁發佈到 GitHub Pages？</summary>
+        <p>將專案推送到 GitHub 後，進入倉庫的 <strong>Settings → Pages</strong>，將 Branch 設為 <code>main</code>、資料夾選擇 <code>/docs</code> 並儲存即可。<code>docs/index.html</code> 為純單檔靜態頁面，無需建置步驟即可直接上線。</p>
+      </details>
+      <details>
+        <summary>為什麼 novel543 搜尋時提示人工驗證？</summary>
+        <p>因該站搜尋路由受 Cloudflare 保護，本工具不會繞過驗證；您可以先在瀏覽器取得小說網址，再貼入閱讀器直接讀取目錄與章節。</p>
+      </details>
+      <details>
+        <summary>如何擴充支援新的小說網站？</summary>
+        <p>在 <code>src/novel_reader/scrapers/</code> 新增繼承 <code>BaseSiteAdapter</code> 的模組並實作 <code>fetch_novel</code>／<code>fetch_chapter</code>，接著註冊到 <code>ScraperRegistry.adapters</code>（置於 <code>GenericAdapter</code> 之前）即可。</p>
+      </details>
+    </section>
+
+    <footer>
+      MoYuReader • 僅供技術學習與個人閱讀排版輔助，請尊重原創作者與網站著作權。
+    </footer>
+  </main>
+
+  <script>
+    const SHORTCUTS = [
+      { keys: ["下一章", "繼續", "/next"], desc: "桌面版底部對話框輸入後直接切換下一章並顯示對話氣泡", cat: "chat", label: "桌面對話指令" },
+      { keys: ["上一章", "前一章", "/prev"], desc: "桌面版返回上一章", cat: "chat", label: "桌面對話指令" },
+      { keys: ["第200章", "跳到150", "ch 12"], desc: "依章節標題或順序直接跳轉至指定章節", cat: "chat", label: "桌面對話指令" },
+      { keys: ["報告模式", "輕度偽裝", "純淨模式", "/style"], desc: "切換 Claude 報告風（假表格+條列）／輕度風／純淨小說排版", cat: "chat", label: "桌面對話指令" },
+      { keys: ["繁體", "簡體", "原文", "/zh"], desc: "即時切換 OpenCC 繁簡轉換模式", cat: "chat", label: "桌面對話指令" },
+      { keys: ["j / ↓", "k / ↑", "Space", "b"], desc: "TUI 向下／向上捲動與翻頁", cat: "scroll", label: "閱讀與章節" },
+      { keys: ["n / →", "p / ←", "r"], desc: "下一章、上一章、略過快取重抓本章", cat: "scroll", label: "閱讀與章節" },
+      { keys: ["t"], desc: "TUI 開關左側章節目錄側邊欄（支援過濾）", cat: "scroll", label: "閱讀與章節" },
+      { keys: ["l", "s"], desc: "TUI 開啟書架（d 刪除 / u 更新目錄）與搜尋面板", cat: "library", label: "書架與搜尋" },
+      { keys: ["o", "[", "]", "c", "m"], desc: "TUI 開啟設定視窗、調整行寬、切換繁簡與配色主題", cat: "style", label: "排版與外觀" },
+      { keys: ["F12", "Ctrl+B", "Esc"], desc: "一鍵切換老闆鍵偽裝畫面（TUI 日誌 / 桌面技術對話）", cat: "boss", label: "老闆鍵" },
+      { keys: ["q"], desc: "TUI 儲存進度並離開", cat: "boss", label: "老闆鍵" }
+    ];
+
+    // Tab switching
+    const tabClaude = document.getElementById("tab-claude-demo");
+    const tabTui = document.getElementById("tab-tui-demo");
+    const simClaude = document.getElementById("sim-claude");
+    const simTui = document.getElementById("sim-tui");
+
+    tabClaude.addEventListener("click", () => {
+      tabClaude.classList.add("active");
+      tabTui.classList.remove("active");
+      simClaude.classList.remove("hidden");
+      simTui.classList.add("hidden");
+    });
+    tabTui.addEventListener("click", () => {
+      tabTui.classList.add("active");
+      tabClaude.classList.remove("active");
+      simTui.classList.remove("hidden");
+      simClaude.classList.add("hidden");
+    });
+
+    // Claude Desktop Simulator Data
+    const DEMO_CHAPTERS = [
+      {
+        title: "第1章 星海初醒",
+        paras: [
+          "夜風吹過天台，林墨手裡握著那枚已經冷卻的青銅羅盤，抬頭望向被雲層遮蔽的星空。",
+          "三年前，祖父將這枚羅盤交給他時，只說過一句話：「當指針不再指向北方，就是舊秩序崩塌的開始。」",
+          "就在剛才，盤面上沉寂了三十年的星紋突然亮起微光，一道只有他能聽見的低鳴在腦海深處迴盪。",
+          "林墨深吸一口氣，推開鐵門，沿著老舊的樓梯走了下去。"
+        ],
+        diff: "+1,420 -0"
+      },
+      {
+        title: "第2章 舊城書店的密室",
+        paras: [
+          "穿過兩條瀰漫著潮濕青苔氣味的巷弄，林墨來到那間招牌早已褪色的「拾光書屋」。",
+          "櫃台後的老人抬起老花鏡，目光在青銅羅盤上停留了足足三秒，隨後默默按下了書架角落的木榫。",
+          "「喀噠」一聲輕響，整面紅木書牆緩緩向內滑開，露出一條通往地下的石階。",
+          "「你比我預想的來得更早，」老人起身整理著袖口，「今晚你必須記住三件事。」"
+        ],
+        diff: "+1,680 -0"
+      },
+      {
+        title: "第3章 午夜鐘聲與星圖",
+        paras: [
+          "地下密室的穹頂鑲嵌著數百枚水晶，在煤油燈映照下，宛如將整片銀河微縮於方寸之間。",
+          "林墨將青銅羅盤嵌入石台中央的凹槽，七條銀色絲線精準指向城市邊緣的七座古建築。",
+          "「那是……七座觀星台的舊址？」林墨輕聲自語，指尖微微發顫。",
+          "老人點頭道：「二十四小時之後，第一座星門就會開啟。屬於你的旅途，現在才真正開始。」"
+        ],
+        diff: "+1,540 -0"
+      }
+    ];
+
+    let simChIdx = 0;
+    let simClStyle = "rich";
+    let simUserPrompt = "";
+
+    function renderClaudeSim() {
+      const ch = DEMO_CHAPTERS[simChIdx];
+      const body = document.getElementById("sim-cl-body");
+      document.getElementById("sim-cl-title").textContent =
+        simClStyle === "boss" ? "版本同步與模組確認" : `${ch.title} — 星海漫遊記`;
+      document.getElementById("sim-cl-foot-left").textContent =
+        simClStyle === "boss" ? "📁 core-service · 💻 Local · ⑂ main" : `📁 星海漫遊記 · 💻 Local · ⑂ Ch ${simChIdx + 1}/3`;
+      document.getElementById("sim-cl-diff").textContent = simClStyle === "boss" ? "+108,824 -0" : ch.diff;
+
+      for (let i = 0; i < 3; i++) {
+        document.getElementById(`sim-toc-${i}`).classList.toggle("active", i === simChIdx);
+      }
+
+      if (simClStyle === "boss") {
+        body.innerHTML = `
+          <ul class="cl-ul">
+            <li>檢查 <code>scheduler_core.c</code> 最近三次 commit，測試覆蓋率維持在 94%。</li>
+            <li><code>APP-1042</code> 設定檔遷移腳本已完成本地驗證，待合併進 <code>main</code>。</li>
+          </ul>
+          <div class="claude-user-echo"><div class="claude-bubble">好，先幫我確認效能指標</div></div>
+          <p style="color:#8f8d88;font-size:12px;">Ran pytest suite (26 passed) ›</p>
+          <p>已完成基準測試，記憶體峰值下降 18%，目前沒有回歸錯誤。</p>
+        `;
+        return;
+      }
+
+      const echoHtml = simUserPrompt
+        ? `<div class="claude-user-echo"><div class="claude-bubble">${simUserPrompt}</div></div>`
+        : "";
+
+      if (simClStyle === "plain") {
+        body.innerHTML =
+          echoHtml +
+          `<div style="font-weight:700;font-size:15px;margin-bottom:10px;">${ch.title}</div>` +
+          ch.paras.map((p) => `<p>${p}</p>`).join("");
+        return;
+      }
+
+      body.innerHTML = `
+        ${echoHtml}
+        <div style="font-weight:700;font-size:15px;margin-bottom:6px;">${ch.title}</div>
+        <p><strong>狀態同步：完成。</strong>${ch.paras[0]}</p>
+        <div class="cl-h3">待確認項目（新增 T1–T2）📌</div>
+        <ul class="cl-ul">
+          <li><span class="cl-ticket">CORE-208</span><strong>核心段落解析：</strong>${ch.paras[1]}<span class="cl-chip">v0.1.0</span></li>
+          <li><span class="cl-ticket">APP-1042</span>${ch.paras[2]} ⚠️</li>
+        </ul>
+        <table class="cl-table">
+          <thead><tr><th>模組</th><th>張數</th><th>完成</th><th>重點</th></tr></thead>
+          <tbody>
+            <tr><td>Core Parser</td><td>12</td><td>9</td><td>已套用 DOM + 正則廣告過濾與編碼偵測</td></tr>
+            <tr><td>Typography</td><td>8</td><td>8</td><td>✓ 已啟用 wcwidth 避頭點與 OpenCC 繁簡轉換</td></tr>
+          </tbody>
+        </table>
+        <p>${ch.paras[3]}</p>
+      `;
+    }
+
+    document.querySelectorAll("[data-cl-style]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        simClStyle = btn.dataset.clStyle;
+        document.querySelectorAll("[data-cl-style]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        renderClaudeSim();
+      });
+    });
+
+    function runSimCommand() {
+      const inp = document.getElementById("sim-cl-input");
+      const val = inp.value.trim();
+      if (!val) return;
+      inp.value = "";
+      if (["下一章", "下章", "next", "/next", "n"].includes(val.toLowerCase())) {
+        simClStyle = simClStyle === "boss" ? "rich" : simClStyle;
+        simUserPrompt = val;
+        simChIdx = (simChIdx + 1) % DEMO_CHAPTERS.length;
+      } else if (["上一章", "上章", "prev", "/prev", "p"].includes(val.toLowerCase())) {
+        simClStyle = simClStyle === "boss" ? "rich" : simClStyle;
+        simUserPrompt = val;
+        simChIdx = (simChIdx + DEMO_CHAPTERS.length - 1) % DEMO_CHAPTERS.length;
+      } else if (["純淨模式", "純淨排版"].includes(val)) {
+        simClStyle = "plain";
+      } else if (["報告模式", "偽裝排版"].includes(val)) {
+        simClStyle = "rich";
+      } else {
+        simUserPrompt = val;
+      }
+      document.querySelectorAll("[data-cl-style]").forEach((b) => {
+        b.classList.toggle("active", b.dataset.clStyle === simClStyle);
+      });
+      renderClaudeSim();
+    }
+
+    document.getElementById("sim-cl-send").addEventListener("click", runSimCommand);
+    document.getElementById("sim-cl-input").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") runSimCommand();
+    });
+
+    // TUI Simulator
+    const CLEAN_TUI = `第385章 北冥之樞
+────────────────
+
+　　三日期限，第一天，老趙領獵隊，先出窗。
+
+　　獵隊，出窗。跨域的路，一條線，往北。老趙回頭，看了一眼青嶺，看完，轉頭，走。
+
+　　（已自動合併 1/2 與 2/2 分頁，並移除頁內廣告與提示訊息）`;
+
+    const RAW_TUI = `<span class="tui-ad-raw">[廣告] clickforce-336x280 圖片橫幅載入中...</span>
+第385章 北冥之樞三日期限，第一天，老趙領獵隊，先出窗。<span class="tui-hidden-raw">(隱藏防盜亂碼)</span>
+獵隊，出窗。跨域的路，一條線，往北。老趙回頭，看了一眼青嶺，看完，轉頭，走。
+<span class="tui-ad-raw">[廣告] ONEAD_TEXT ad2-banner1 彈窗腳本</span>
+<span class="tui-ad-raw">溫馨提示: 大家遇到 「你是真人嗎」 這樣的廣告, 無需理會, 關閉即可!</span>`;
+
+    const BOSS_TUI = `$ uv run pytest -v --cov=novel_reader
+============================= test session starts =============================
+platform win32 -- Python 3.12.13, pytest-9.2.0, pluggy-1.7.0
+collected 26 items
+
+tests/test_cleaner.py::test_clean_novel543_ad_blocks PASSED               [ 19%]
+tests/test_desktop_api.py::test_desktop_ui_assets_exist PASSED           [ 23%]
+tests/test_formatter.py::test_wrap_cjk_paragraph PASSED                   [ 38%]
+tests/test_tui.py::test_tui_full_width_layout PASSED                      [100%]`;
+
+    let currentTuiTheme = "eyecare";
+    let showRaw = false;
+    let showBoss = false;
+
+    function renderTuiSim() {
+      const screenEl = document.getElementById("tui-screen");
+      const bodyEl = document.getElementById("tui-body");
+      const modeLabel = document.getElementById("preview-mode-label");
+      screenEl.className = "tui-screen " + (showBoss ? "tui-boss" : "tui-" + currentTuiTheme);
+      if (showBoss) {
+        bodyEl.textContent = BOSS_TUI;
+        modeLabel.textContent = "老闆鍵偽裝模式 (Pytest)";
+      } else if (showRaw) {
+        bodyEl.innerHTML = RAW_TUI;
+        modeLabel.textContent = "未清理網頁原文（含廣告）";
+      } else {
+        bodyEl.textContent = CLEAN_TUI;
+        modeLabel.textContent = "清潔滿版模式";
+      }
+      document.getElementById("toggle-raw-btn").classList.toggle("active", showRaw && !showBoss);
+      document.getElementById("toggle-boss-btn").classList.toggle("active", showBoss);
+    }
+
+    document.querySelectorAll("[data-tui-theme]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        showBoss = false;
+        currentTuiTheme = btn.dataset.tuiTheme;
+        document.querySelectorAll("[data-tui-theme]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        renderTuiSim();
+      });
+    });
+    document.getElementById("toggle-raw-btn").addEventListener("click", () => {
+      showBoss = false;
+      showRaw = !showRaw;
+      renderTuiSim();
+    });
+    document.getElementById("toggle-boss-btn").addEventListener("click", () => {
+      showBoss = !showBoss;
+      renderTuiSim();
+    });
+
+    // Shortcuts table
+    function renderShortcuts(cat = "all") {
+      const tbody = document.querySelector("#shortcut-table tbody");
+      const rows = cat === "all" ? SHORTCUTS : SHORTCUTS.filter((s) => s.cat === cat);
+      tbody.innerHTML = rows.map((r) => {
+        const kbdHtml = r.keys.map((k) => `<kbd>${k}</kbd>`).join(" / ");
+        return `<tr><td>${kbdHtml}</td><td>${r.desc}</td><td class="muted">${r.label}</td></tr>`;
+      }).join("");
+    }
+
+    document.querySelectorAll("#shortcut-tabs .btn-pill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#shortcut-tabs .btn-pill").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        renderShortcuts(btn.dataset.cat);
+      });
+    });
+
+    // Copy buttons
+    document.querySelectorAll(".copy-btn[data-copy]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(btn.dataset.copy);
+          const orig = btn.textContent;
+          btn.textContent = "已複製";
+          setTimeout(() => { btn.textContent = orig; }, 1400);
+        } catch {
+          btn.textContent = "請手動複製";
+        }
+      });
+    });
+
+    // Page theme toggle
+    const pageThemeBtn = document.getElementById("page-theme-btn");
+    pageThemeBtn.addEventListener("click", () => {
+      const isLight = document.body.classList.toggle("light-page");
+      pageThemeBtn.textContent = isLight ? "切換深色頁面" : "切換淺色頁面";
+    });
+
+    renderClaudeSim();
+    renderTuiSim();
+    renderShortcuts("all");
+  </script>
+</body>
+</html>
