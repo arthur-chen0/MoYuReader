@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from novel_reader.formatter import convert_chinese
 from novel_reader.models import (
     BookshelfEntry,
     ChapterContent,
@@ -282,6 +283,70 @@ class Storage:
         """Evict a single URL from chapter cache."""
         with self._connect() as conn:
             conn.execute("DELETE FROM chapter_cache WHERE url = ?", (url,))
+
+    def search_cached_chapters(
+        self,
+        book_id: str,
+        keyword: str,
+        zh_mode: str = "none",
+        limit: int = 30,
+    ) -> list[dict[str, Any]]:
+        """Search cached chapter text for a book across raw and converted Chinese variants."""
+        kw = (keyword or "").strip()
+        if not kw:
+            return []
+        kw_low = kw.lower()
+        kw_alt = convert_chinese(kw, zh_mode).lower() if zh_mode != "none" else kw_low
+
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT c.chapter_index, c.title, cc.paragraphs_json
+                FROM chapters c
+                JOIN chapter_cache cc ON c.url = cc.url
+                WHERE c.book_id = ?
+                ORDER BY c.chapter_index ASC
+                """,
+                (book_id,),
+            ).fetchall()
+
+        hits: list[dict[str, Any]] = []
+        for row in rows:
+            try:
+                paragraphs = json.loads(row["paragraphs_json"])
+            except json.JSONDecodeError:
+                continue
+            if not isinstance(paragraphs, list):
+                continue
+
+            title_str = str(row["title"])
+            display_title = convert_chinese(title_str, zh_mode) if zh_mode != "none" else title_str
+            for para in paragraphs:
+                raw_para = str(para)
+                disp_para = convert_chinese(raw_para, zh_mode) if zh_mode != "none" else raw_para
+                pos = disp_para.lower().find(kw_low)
+                if pos < 0 and kw_alt != kw_low:
+                    pos = disp_para.lower().find(kw_alt)
+                if pos < 0:
+                    pos = raw_para.lower().find(kw_low)
+                    target_text = raw_para
+                else:
+                    target_text = disp_para
+                if pos >= 0:
+                    start = max(0, pos - 18)
+                    end = min(len(target_text), pos + len(kw) + 42)
+                    snippet = ("…" if start > 0 else "") + target_text[start:end] + ("…" if end < len(target_text) else "")
+                    hits.append(
+                        {
+                            "chapter_index": int(row["chapter_index"]),
+                            "chapter_title": display_title,
+                            "snippet": snippet,
+                        }
+                    )
+                    break
+            if len(hits) >= limit:
+                break
+        return hits
 
     def load_settings(self) -> ReaderSettings:
         """Load reader settings from settings.json, returning defaults on missing/corrupt file."""

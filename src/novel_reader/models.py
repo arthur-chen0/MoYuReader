@@ -114,6 +114,8 @@ class ReaderSettings:
     desktop_font: str = "claude-sans"
     claude_style: str = "rich"
     claude_stream: str = "normal"
+    toc_disguise: bool = False
+    disguise_prompt: bool = True
     left_sidebar_width: int = 268
     right_sidebar_width: int = 260
 
@@ -143,6 +145,8 @@ class ReaderSettings:
             self.claude_style = "rich"
         if self.claude_stream not in CLAUDE_STREAM_MODES:
             self.claude_stream = "normal"
+        self.toc_disguise = bool(self.toc_disguise)
+        self.disguise_prompt = bool(self.disguise_prompt)
         self.left_sidebar_width = max(180, min(480, int(self.left_sidebar_width)))
         self.right_sidebar_width = max(180, min(480, int(self.right_sidebar_width)))
 
@@ -172,6 +176,8 @@ class ReaderSettings:
             "desktop_font": data.get("desktop_font", "claude-sans"),
             "claude_style": data.get("claude_style", "rich"),
             "claude_stream": data.get("claude_stream", "normal"),
+            "toc_disguise": bool(data.get("toc_disguise", False)),
+            "disguise_prompt": bool(data.get("disguise_prompt", True)),
             "left_sidebar_width": data.get("left_sidebar_width", 268),
             "right_sidebar_width": data.get("right_sidebar_width", 260),
         }

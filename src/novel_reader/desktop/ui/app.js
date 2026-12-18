@@ -21,6 +21,9 @@
       desktop_indent: 0,
       desktop_font: "claude-sans",
       claude_style: "rich",
+      claude_stream: "normal",
+      toc_disguise: false,
+      disguise_prompt: true,
       paragraph_spacing: 1,
       zh_convert: "s2twp",
       theme: "eyecare",
@@ -29,9 +32,17 @@
     },
     bossMode: false,
     activePanel: "toc",
+    tocSearchMode: "title",
+    bookUpdates: {},
+    prefetchTimer: null,
     scrollTimer: null,
     lastUserPrompt: "",
+    lastWorkPromptIdx: -1,
+    lastBossViewIdx: -1,
     disguise: {},
+    chapterTemplates: {},
+    currentChapterKey: null,
+    lastTemplateId: null,
     stream: {
       runId: 0,
       timer: null,
@@ -39,6 +50,138 @@
       flush: null,
     },
   };
+
+  const DEFAULT_WORK_PROMPTS = [
+    "幫我再確認下一個模組的狀態",
+    "繼續往下查這段 log 的細節",
+    "把剩餘工單一併整理出來",
+    "確認一下這個分支的改動範圍",
+    "幫我比對最新版和前版的差異",
+    "這幾個測試案例再幫我過一遍",
+    "把待處理的項目依優先度排一下",
+    "幫我檢查設定檔預設值有沒有漏掉",
+  ];
+
+  const DEFAULT_TOC_GROUPS = [
+    {
+      group: "core-api",
+      items: [
+        "API 限流策略與重試機制",
+        "快取失效條件與壓測報告",
+        "多語系文案同步檢查",
+      ],
+    },
+    {
+      group: "sync-worker",
+      items: [
+        "背景排程重試與逾時排查",
+        "事件佇列消費順序確認",
+        "設定遷移腳本與版本相容",
+      ],
+    },
+    {
+      group: "web-client",
+      items: [
+        "TopBar 狀態顯示邏輯確認",
+        "表格匯出格式與編碼檢查",
+        "CI Pipeline 測試覆蓋率整理",
+      ],
+    },
+  ];
+
+  const DEFAULT_BOSS_VIEWS = [
+    {
+      title: "版號與功能確認",
+      bullets: [
+        "全部分支 `SYNC / CACHE_POLICY / retry_backoff` → 零命中",
+        "Issue Graph 查 `API-204` 的關聯物件，沒有任何開啟中的 Pull Request",
+      ],
+      lead_paragraphs: [
+        "查過 `src/workers/sync_job.py` 的最新 commit 還是 `a1b2c3d (CORE-108)`。",
+      ],
+      sections: [
+        {
+          title: "版本號尚未更新",
+          paragraphs: [
+            "`API-205` 的文件寫「Service v2.4.2 之後的版本」，但 repo 裡**沒有任何 commit 把版號更新成 `2.4.2`**，`origin/main` 的 `pyproject.toml` 還是 `version = \"2.4.1\"`。",
+            "而 `dist/` 底下有 `core_api-2.4.2-py3-none-any.whl`，昨天下午產出的建置檔。",
+          ],
+        },
+        {
+          title: "結論",
+          paragraphs: [
+            "Alex 確實改完了而且跑過整合測試 — 套件檔在、變更紀錄寫得很完整 — **但這三個 commit 還沒 push 上遠端倉庫**。程式碼目前只存在本地工作區。",
+            "要讓這些變更合進來，得請 Alex 把 `feat/cache-v2` 分支推上去（或確認是不是推到別的 fork / remote 了）。",
+          ],
+        },
+      ],
+      prompt: "要我在這三張工單留言提醒 commit 還沒推上來嗎？ ›",
+      user_reply: "我自己跟他說",
+      pills: ["Ran a command (1 failed) ›", "Added to memory ›"],
+      followup_paragraphs: [
+        "好，那就交給你跟他說。",
+        "我把這個檢查步驟記下來了 —— 以後再被問到「某功能做了沒」，我會在 git 查無結果時多查 `dist/` 建置紀錄和團隊 Wiki 變更日誌再下結論，不會直接判斷「沒實作」。",
+      ],
+    },
+    {
+      title: "連線池記憶體峰值排查",
+      bullets: [
+        "Profiling 追蹤 `session_pool.py:142` 在高併發重試後未正確釋放 idle socket。",
+        "`CACHE-309` 壓測時 RSS 記憶體於 15 分鐘內線性上升 38%。",
+      ],
+      lead_paragraphs: [
+        "問題根因是 retry middleware 在 `TimeoutError` 分支提前 return，跳過了 `finally` 的 `conn.close()`。",
+      ],
+      sections: [
+        {
+          title: "修正方向",
+          paragraphs: [
+            "改用 `async with pool.acquire() as conn:` 確保例外路徑也會歸還連線，重新壓測 10,000 req 後記憶體穩定在 92 MB。",
+          ],
+        },
+      ],
+      prompt: "要我順便補一個 regression test 驗證連線釋放嗎？ ›",
+      user_reply: "好，補在 tests/test_pool.py",
+      pills: ["Ran pytest suite (18 passed) ›", "Added to memory ›"],
+      followup_paragraphs: [
+        "已新增測試案例，目前整套單元與壓力測試皆為通過狀態。",
+      ],
+    },
+    {
+      title: "CI Pipeline 與狀態矩陣確認",
+      bullets: [
+        "檢查 `state_api.py:65` 與 `TopBar.tsx:88`，目前僅實作 `CONNECTED` 與 `RECONNECTING` 兩種樣式。",
+        "`Connecting` 狀態在後端 enum 尚未定義，前端預設先維持隱藏。",
+      ],
+      lead_paragraphs: [
+        "確認設計稿的 4 種連線徽章中，有 2 種對應到現有狀態事件，其餘 2 種屬於預留擴充。",
+      ],
+      sections: [
+        {
+          title: "下一步建議",
+          paragraphs: [
+            "若這輪 Sprint 需要顯示離線紅叉圖示，只要在 `TopBar.tsx:88` 補上 `STATUS_DISCONNECTED` 分支並指定 `badge-offline.svg` 即可。",
+          ],
+        },
+      ],
+      prompt: "需要先開一張 UI 子單追蹤缺少的 SVG 圖示嗎？ ›",
+      user_reply: "我先跟設計確認圖檔版本",
+      pills: ["Ran 4 commands (1 failed) ›"],
+      followup_paragraphs: [
+        "沒問題，確認完圖檔名稱再跟我說，我直接幫你補進設定對應表。",
+      ],
+    },
+  ];
+
+  const CLAUDE_TEMPLATE_IDS = [
+    "jira-report",
+    "root-cause",
+    "code-walkthrough",
+    "spec-table",
+    "review-diff",
+    "tool-trace",
+    "status-matrix",
+  ];
 
   const el = (id) => document.getElementById(id);
 
@@ -128,6 +271,13 @@
     el("set-desktop-font").value = s.desktop_font || "claude-sans";
     el("set-claude-style").value = s.claude_style || "rich";
     el("set-claude-stream").value = s.claude_stream || "normal";
+    if (el("set-toc-disguise")) el("set-toc-disguise").value = String(Boolean(s.toc_disguise));
+    if (el("set-disguise-prompt")) {
+      el("set-disguise-prompt").value = String(s.disguise_prompt !== false);
+    }
+    if (el("btn-toc-disguise")) {
+      el("btn-toc-disguise").classList.toggle("active", Boolean(s.toc_disguise));
+    }
     el("set-indent").value = String(s.desktop_indent ?? 0);
     el("set-spacing").value = String(s.paragraph_spacing ?? 1);
     el("set-zh").value = s.zh_convert || "s2twp";
@@ -221,13 +371,32 @@
       if (node.nodeType !== Node.ELEMENT_NODE) continue;
       if (node.classList.contains("claude-table-wrap")) {
         queue.push({ kind: "table", sourceEl: node });
-      } else if (node.tagName === "UL") {
-        const ulClone = node.cloneNode(false);
-        queue.push({ kind: "mount-ul", listEl: ulClone });
+      } else if (node.classList.contains("claude-code-block")) {
+        queue.push({ kind: "code-block", sourceEl: node });
+      } else if (node.classList.contains("claude-tool-pill")) {
+        queue.push({ kind: "tool-pill", sourceEl: node });
+      } else if (node.classList.contains("claude-msg-actions")) {
+        queue.push({ kind: "atomic-block", sourceEl: node });
+      } else if (node.classList.contains("claude-blockquote")) {
+        const quoteClone = node.cloneNode(false);
+        queue.push({ kind: "mount-block", el: quoteClone });
+        for (const innerP of Array.from(node.children)) {
+          queue.push({
+            kind: "inline",
+            targetParent: quoteClone,
+            sourceEl: innerP,
+            isParagraph: false,
+            isHeading: false,
+            pauseAfter: profile.blockPauseMs,
+          });
+        }
+      } else if (node.tagName === "UL" || node.tagName === "OL") {
+        const listClone = node.cloneNode(false);
+        queue.push({ kind: "mount-list", listEl: listClone });
         for (const li of Array.from(node.children)) {
           queue.push({
             kind: "inline",
-            targetParent: ulClone,
+            targetParent: listClone,
             sourceEl: li,
             isParagraph: false,
             isHeading: false,
@@ -255,9 +424,54 @@
       }
       const item = queue[qIdx++];
 
-      if (item.kind === "mount-ul") {
+      if (item.kind === "mount-list") {
         bodyEl.appendChild(item.listEl);
         runNextBlock();
+        return;
+      }
+
+      if (item.kind === "mount-block") {
+        bodyEl.appendChild(item.el);
+        runNextBlock();
+        return;
+      }
+
+      if (item.kind === "tool-pill") {
+        const pillClone = item.sourceEl.cloneNode(true);
+        pillClone.classList.add("stream-row-in");
+        bodyEl.appendChild(pillClone);
+        schedule(runNextBlock, Math.round(profile.blockPauseMs * 1.6));
+        return;
+      }
+
+      if (item.kind === "atomic-block") {
+        const blockClone = item.sourceEl.cloneNode(true);
+        blockClone.classList.add("stream-row-in");
+        bodyEl.appendChild(blockClone);
+        schedule(runNextBlock, profile.blockPauseMs);
+        return;
+      }
+
+      if (item.kind === "code-block") {
+        const boxClone = item.sourceEl.cloneNode(false);
+        const copyBadge = item.sourceEl.querySelector(".claude-code-copy");
+        if (copyBadge) boxClone.appendChild(copyBadge.cloneNode(true));
+        bodyEl.appendChild(boxClone);
+
+        const lines = Array.from(item.sourceEl.querySelectorAll(".claude-code-line"));
+        let lIdx = 0;
+        const pumpCodeLine = () => {
+          if (isCancelled()) return;
+          if (lIdx >= lines.length) {
+            schedule(runNextBlock, profile.blockPauseMs);
+            return;
+          }
+          const lineClone = lines[lIdx++].cloneNode(true);
+          lineClone.classList.add("stream-row-in");
+          boxClone.appendChild(lineClone);
+          schedule(pumpCodeLine, profile.tableRowMs);
+        };
+        pumpCodeLine();
         return;
       }
 
@@ -412,11 +626,20 @@
 
     const idx = ch.index ?? 0;
     const bookTitle = book ? (book.display_title || book.title) : "單章閱讀";
+    const disguiseChrome = state.bossMode || Boolean(state.settings.toc_disguise);
+    const p = state.disguise || {};
     if (!state.bossMode) {
-      el("topbar-title").textContent = `${ch.title} — ${bookTitle}`;
-      el("meta-book-text").textContent = bookTitle;
-      el("meta-source-text").textContent = book ? book.source : "Local";
-      el("meta-branch-text").textContent = total > 0 ? `Ch ${idx + 1}/${total}` : "單章";
+      if (disguiseChrome) {
+        el("topbar-title").textContent = p.boss_title || "模組與版本確認";
+        el("meta-book-text").textContent = p.repo_name || "core-api-service";
+        el("meta-source-text").textContent = "Local";
+        el("meta-branch-text").textContent = p.branch_name || "main";
+      } else {
+        el("topbar-title").textContent = `${ch.title} — ${bookTitle}`;
+        el("meta-book-text").textContent = bookTitle;
+        el("meta-source-text").textContent = book ? book.source : "Local";
+        el("meta-branch-text").textContent = total > 0 ? `Ch ${idx + 1}/${total}` : "單章";
+      }
     }
 
     const finalMetaText =
@@ -437,7 +660,9 @@
     el("btn-next-top").disabled = !hasNext;
     el("btn-next-bottom").textContent = hasNext ? "繼續閱讀下一章 ›" : "已達最新章節";
 
-    el("sidebar-progress").textContent = total > 0 ? `${bookTitle} (${idx + 1}/${total})` : bookTitle;
+    el("sidebar-progress").textContent = disguiseChrome
+      ? (total > 0 ? `${p.branch_name || "main"} (${idx + 1}/${total})` : "Ready")
+      : (total > 0 ? `${bookTitle} (${idx + 1}/${total})` : bookTitle);
 
     el("insp-cache-badge").textContent = ch.cached ? "Cached" : "Fresh";
     el("insp-progress").textContent = total > 0 ? `${idx + 1}/${total}` : "";
@@ -448,17 +673,21 @@
 
     const bodyEl = el("chapter-body");
     const streamMode = state.settings.claude_stream || "normal";
+    const styleMode = state.settings.claude_style || "rich";
+    if (styleMode !== "plain") {
+      pickChapterTemplate(ch, false);
+    }
     const shouldStream = Boolean(options.stream) && !state.bossMode && streamMode !== "off";
 
     if (shouldStream) {
       applySettingsToDom();
-      streamRenderChapter(bodyEl, ch, state.settings.claude_style || "rich", streamMode, finalMetaText);
+      streamRenderChapter(bodyEl, ch, styleMode, streamMode, finalMetaText);
       return;
     }
 
     el("chapter-meta-text").textContent = finalMetaText;
     el("chapter-title").textContent = ch.title;
-    renderClaudeFormattedBody(bodyEl, ch, state.settings.claude_style || "rich");
+    renderClaudeFormattedBody(bodyEl, ch, styleMode);
     el("chapter-nav-footer").classList.remove("hidden");
     applySettingsToDom();
   }
@@ -652,6 +881,199 @@
     }
   }
 
+  const DEFAULT_TEMPLATE_PACKS = {
+    "root-cause": {
+      table: {
+        headers: ["Upstream Status", "Cache Layer Status", "Active Flag", "結果"],
+        rows: [
+          ["1 connect", "`STATE_CONNECTED`", "1", "正常"],
+          ["3 timeout / retry", "`STATE_STALE`（「keep active」)", "1（2025.10 修法）", "不會掉"],
+          ["0 no signal", "`STATE_STALE`", "0", "約 2 秒後變 DISCONNECTED，統計歸零"],
+          ["2 disconnect", "`STATE_DISCONNECTED` (real)", "0", "真的斷線，這時重置是對的"],
+        ],
+      },
+      headings: ["還缺的證據", "修正方向（如果證實是 status=0）", "狀態同步機制與邊界確認"],
+      links: ["session_store.py:142", "cache_router.py:88", "handler.py:507"],
+      codes: ["STATE_STALE", "status == 0", "grace_period", "clear_session_state"],
+      codeBlock: {
+        kind: "code",
+        lines: [
+          "prev_active = session_state.active",
+          "session_state.active = False",
+          "# case 0: keep alive during transient timeout",
+          "if status_code == 0 and prev_active:",
+          "    session_state.active = prev_active",
+          "return session_state",
+        ],
+      },
+    },
+    "code-walkthrough": {
+      headings: ["1. 來源從哪裡來", "2. 換算與彙總邏輯", "3. 前端畫面上顯示的值", "要注意的兩點"],
+      links: ["api_router.py:214", "metrics_agg.py:96-108", "view_model.py:312", "chart_panel.ts"],
+      codes: ["METRICS_SYNC (0x0212)", "avg_rate", "demo_mode", "bucket_count"],
+      codeBlocks: [
+        {
+          kind: "code",
+          lines: [
+            "payload[7] = get_rate() * 2     // scaled rate",
+            "payload[8] = get_avg_rate() * 2 // rolling window",
+          ],
+        },
+        {
+          kind: "code",
+          lines: [
+            "accumulated_count += rate * 1000 / 30  // fixed-point step",
+          ],
+        },
+      ],
+      actionTime: "Last month",
+    },
+    "spec-table": {
+      headerCode: {
+        kind: "code",
+        lines: ["Timestamp(ms),STATUS_CODE,LATENCY_MS,QUEUE_DEPTH,WORKER_1,WORKER_2"],
+      },
+      headings: ["啟用條件（容易踩的幾點）", "跟其他設定路徑對照", "寫入一致性與路徑慣例檢查"],
+      links: ["config_loader.py:84", "disk_sync.py:19"],
+      codes: ["BOOT_DETECT_WINDOW_MS", "fsync()", "STATUS_CODE"],
+      table: {
+        headers: ["用途", "路徑"],
+        rows: [
+          ["指標記錄（本功能）", "`data/metrics_*.csv`（根目錄）"],
+          ["核心服務套件", "`dist/core/service-*.whl`"],
+          ["排程外掛模組", "`dist/plugins/worker-*.whl`"],
+          ["錯誤紀錄匯出", "`logs/service/error_trace.txt`"],
+          ["設定檔匯出入", "`config/service_defaults.yaml`"],
+        ],
+      },
+    },
+    "review-diff": {
+      headings: [
+        "⚠️ 一、所以草稿的方向要反過來",
+        "二、版本範圍",
+        "三、兩個設定初始化問題（分支也有）",
+        "建議回覆的內容",
+      ],
+      links: ["config_defaults.py:185", "schema_migrator.py:42"],
+      codes: ["be0f1a2", "API-204", "DEFAULT_STEP", "Factory Default"],
+      diffBlock: {
+        kind: "diff",
+        lines: [
+          "- legacy_poll_interval_ms: 100,",
+          "- legacy_retry_backoff_ms: 100,",
+          "+ default_poll_interval_ms: 250,",
+          "+ default_retry_backoff_ms: 500,",
+        ],
+      },
+      blockquote: [
+        "Hold-to-step behavior works by default — it is not a flag that needs to be toggled separately.",
+        "What v1.6.2 adds is a limit on how much one burst can queue in total. It defaults to 0.1, meaning holding the action behaves like a single step unless raised to 1.0.",
+        "Service Defaults → Rate → Burst Step (range 0.1–1.0 / 0.1–1.6)",
+      ],
+    },
+    "tool-trace": {
+      pills: [
+        "Searched code, ran 2 commands, read 2 files, 2 failed ›",
+        "Ran 3 commands (1 failed) ›",
+        "Created verify_sig.py, ran 3 commands, 2 failed +7 ›",
+        "Listed recent commits touching sync_manager ›",
+        "Showed worker session priority change commit ›",
+      ],
+      headings: ["為什麼需要 log", "log 裡要找的段落", "最近提交與排程順序差異"],
+      links: ["sync_manager.py:972", "worker_runner.py:114"],
+      codes: [
+        "TARGET_FAIL",
+        "run_sync_from_cache()",
+        "40d6cac9",
+        "1f417c1b",
+        "[sync_mgr] update FAIL: <reason>",
+      ],
+    },
+    "status-matrix": {
+      topPill: "Ran 5 commands (4 failed) ›",
+      headings: ["狀態怎麼一路轉換到畫面上", "另外注意到的地方", "元件圖示與資源清單對照"],
+      links: ["state_api.h:265", "observer.py:569", "model.ts:1097", "TopBar.tsx:88"],
+      codes: ["STATUS_CONNECTED", "STATUS_RECONNECTING", "badge-disabled.svg", "assets.manifest"],
+      table: {
+        headers: ["設計稿狀態", "目前有沒有用", "什麼情況會出現", "顯示資源"],
+        rows: [
+          ["Connected（綠勾）", "✅ 有", "回報 `STATUS_CONNECTED`", "`badge-online.svg`"],
+          ["Connecting（藍點）", "❌ 沒有", "程式裡沒有「連線建立中」這個狀態", "—"],
+          ["Disconnected（紅叉）", "❌ 沒有", "回報 `STATUS_DISCONNECTED` 時直接隱藏圖示", "—"],
+          ["Reconnecting（橘點）", "✅ 有", "回報 `STATUS_NO_SIGNAL` 或 `OUT_OF_RANGE`", "`badge-reconnecting.svg`"],
+        ],
+      },
+    },
+  };
+
+  function getChapterKey(ch) {
+    if (!ch) return "";
+    return `${ch.url || ch.title || ""}:${ch.index ?? 0}`;
+  }
+
+  function pickChapterTemplate(ch, forceNew = false) {
+    const key = getChapterKey(ch);
+    if (!forceNew && key === state.currentChapterKey && state.chapterTemplates[key]) {
+      return state.chapterTemplates[key];
+    }
+    const candidates = CLAUDE_TEMPLATE_IDS.filter((id) => id !== state.lastTemplateId);
+    const pool = candidates.length > 0 ? candidates : CLAUDE_TEMPLATE_IDS;
+    const picked = pool[Math.floor(Math.random() * pool.length)];
+    state.chapterTemplates[key] = picked;
+    state.currentChapterKey = key;
+    state.lastTemplateId = picked;
+    return picked;
+  }
+
+  function getTemplatePack(templateId) {
+    const base = DEFAULT_TEMPLATE_PACKS[templateId] || {};
+    const custom =
+      state.disguise &&
+      state.disguise.template_packs &&
+      typeof state.disguise.template_packs === "object"
+        ? state.disguise.template_packs[templateId]
+        : null;
+    return custom && typeof custom === "object" ? { ...base, ...custom } : base;
+  }
+
+  function createTableFromSpec(tpl) {
+    const wrap = document.createElement("div");
+    wrap.className = "claude-table-wrap";
+    const table = document.createElement("table");
+    table.className = "claude-table";
+
+    const thead = document.createElement("thead");
+    const hr = document.createElement("tr");
+    for (const h of tpl.headers || []) {
+      const th = document.createElement("th");
+      th.textContent = h;
+      hr.appendChild(th);
+    }
+    thead.appendChild(hr);
+    table.appendChild(thead);
+
+    const tbody = document.createElement("tbody");
+    for (const r of tpl.rows || []) {
+      const tr = document.createElement("tr");
+      r.forEach((cell, cIdx) => {
+        const td = document.createElement("td");
+        if (cIdx > 0 && cIdx < r.length - 1 && !String(cell).includes("`")) {
+          td.className = "claude-td-muted";
+        }
+        if (String(cell).includes("`") || String(cell).includes("**")) {
+          appendRichInline(td, String(cell));
+        } else {
+          td.textContent = cell;
+        }
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    }
+    table.appendChild(tbody);
+    wrap.appendChild(table);
+    return wrap;
+  }
+
   function createFakeTableElement(templateIdx) {
     const defaultTemplates = [
       {
@@ -689,58 +1111,138 @@
       Array.isArray(state.disguise.tables) && state.disguise.tables.length > 0
         ? state.disguise.tables
         : defaultTemplates;
-    const tpl = templates[templateIdx % templates.length];
-    const wrap = document.createElement("div");
-    wrap.className = "claude-table-wrap";
-    const table = document.createElement("table");
-    table.className = "claude-table";
-
-    const thead = document.createElement("thead");
-    const hr = document.createElement("tr");
-    for (const h of tpl.headers) {
-      const th = document.createElement("th");
-      th.textContent = h;
-      hr.appendChild(th);
-    }
-    thead.appendChild(hr);
-    table.appendChild(thead);
-
-    const tbody = document.createElement("tbody");
-    for (const r of tpl.rows) {
-      const tr = document.createElement("tr");
-      r.forEach((cell, cIdx) => {
-        const td = document.createElement("td");
-        if (cIdx > 0 && cIdx < r.length - 1) td.className = "claude-td-muted";
-        td.textContent = cell;
-        tr.appendChild(td);
-      });
-      tbody.appendChild(tr);
-    }
-    table.appendChild(tbody);
-    wrap.appendChild(table);
-    return wrap;
+    return createTableFromSpec(templates[templateIdx % templates.length]);
   }
 
-  function renderClaudeFormattedBody(bodyEl, ch, mode) {
-    bodyEl.innerHTML = "";
-    const paras = ch.paragraphs || [];
-    if (paras.length === 0) {
-      const emptyP = document.createElement("p");
-      emptyP.textContent = "（本章暫無內容）";
-      bodyEl.appendChild(emptyP);
-      return;
-    }
-
-    if (mode === "plain") {
-      for (const text of paras) {
-        const p = document.createElement("p");
-        p.textContent = text;
-        bodyEl.appendChild(p);
+  function appendHighlightedCodeLine(lineEl, lineText, kind) {
+    const str = String(lineText || "");
+    if (kind === "diff") {
+      if (str.startsWith("-")) {
+        lineEl.classList.add("code-diff-del");
+      } else if (str.startsWith("+")) {
+        lineEl.classList.add("code-diff-add");
       }
+      lineEl.textContent = str;
       return;
     }
 
-    const rng = makeRng(`${ch.title || ""}:${ch.index ?? 0}:${paras.length}`);
+    const cmtIdx = str.search(/\/\/|#/);
+    const codePart = cmtIdx >= 0 ? str.slice(0, cmtIdx) : str;
+    const cmtPart = cmtIdx >= 0 ? str.slice(cmtIdx) : "";
+
+    const tokenRe = /(\b(?:unsigned|short|char|int|void|case|break|const|let|var|return|if|else|and|or|def|for)\b|0x[0-9a-fA-F]+|\b\d+\b)/g;
+    let last = 0;
+    let match;
+    while ((match = tokenRe.exec(codePart)) !== null) {
+      if (match.index > last) {
+        lineEl.appendChild(document.createTextNode(codePart.slice(last, match.index)));
+      }
+      const span = document.createElement("span");
+      const tok = match[0];
+      span.className = /^(\d|0x)/.test(tok) ? "tok-num" : "tok-kw";
+      span.textContent = tok;
+      lineEl.appendChild(span);
+      last = tokenRe.lastIndex;
+    }
+    if (last < codePart.length) {
+      lineEl.appendChild(document.createTextNode(codePart.slice(last)));
+    }
+    if (cmtPart) {
+      const cSpan = document.createElement("span");
+      cSpan.className = "tok-cmt";
+      cSpan.textContent = cmtPart;
+      lineEl.appendChild(cSpan);
+    }
+  }
+
+  function createCodeBlockElement(spec) {
+    const box = document.createElement("div");
+    box.className = "claude-code-block";
+    const copyIco = document.createElement("span");
+    copyIco.className = "claude-code-copy";
+    copyIco.textContent = "⧉";
+    box.appendChild(copyIco);
+
+    const kind = spec && spec.kind ? spec.kind : "code";
+    const lines = spec && Array.isArray(spec.lines) ? spec.lines : [];
+    for (const line of lines) {
+      const lineEl = document.createElement("div");
+      lineEl.className = "claude-code-line";
+      appendHighlightedCodeLine(lineEl, line, kind);
+      box.appendChild(lineEl);
+    }
+    return box;
+  }
+
+  function createToolPillElement(text) {
+    const pill = document.createElement("div");
+    pill.className = "claude-tool-pill";
+    const str = String(text || "");
+    const m = str.match(/^(.*?)(\s\+\d+)(\s*›?)$/);
+    if (m) {
+      pill.appendChild(document.createTextNode(m[1]));
+      const plus = document.createElement("span");
+      plus.className = "claude-tool-plus";
+      plus.textContent = m[2];
+      pill.appendChild(plus);
+      if (m[3]) pill.appendChild(document.createTextNode(m[3]));
+    } else {
+      pill.textContent = str;
+    }
+    return pill;
+  }
+
+  function createBlockquoteElement(lines) {
+    const bq = document.createElement("blockquote");
+    bq.className = "claude-blockquote";
+    for (const line of lines || []) {
+      const p = document.createElement("p");
+      appendRichInline(p, line);
+      bq.appendChild(p);
+    }
+    return bq;
+  }
+
+  function createMsgActionsElement(timeLabel = "Just now") {
+    const bar = document.createElement("div");
+    bar.className = "claude-msg-actions";
+    bar.textContent = `⧉   ↗   📌   🔊   ↻   ${timeLabel}`;
+    return bar;
+  }
+
+  function makeClaudeHeading(text, icon) {
+    const h3 = document.createElement("h3");
+    h3.className = "claude-h3";
+    h3.textContent = text;
+    if (icon) {
+      const ico = document.createElement("span");
+      ico.className = "claude-icon";
+      ico.textContent = icon;
+      h3.appendChild(ico);
+    }
+    return h3;
+  }
+
+  function appendDecoratedParagraph(container, text, rng, pack, allowBoldLead = true) {
+    const links = Array.isArray(pack && pack.links) ? pack.links : [];
+    const codes = Array.isArray(pack && pack.codes) ? pack.codes : [];
+    if (links.length > 0 && rng() < 0.24) {
+      const lk = document.createElement("span");
+      lk.className = "claude-file-link";
+      lk.textContent = links[Math.floor(rng() * links.length)];
+      container.appendChild(lk);
+      container.appendChild(document.createTextNode("："));
+    }
+    appendSmartFormattedText(container, text, rng, allowBoldLead);
+    if (codes.length > 0 && rng() < 0.28) {
+      container.appendChild(document.createTextNode(" "));
+      const c = document.createElement("code");
+      c.textContent = codes[Math.floor(rng() * codes.length)];
+      container.appendChild(c);
+    }
+  }
+
+  function renderJiraReportTemplate(bodyEl, paras, rng, isRich) {
     const d = state.disguise || {};
     const HEADINGS = Array.isArray(d.headings) && d.headings.length > 0
       ? d.headings
@@ -786,7 +1288,7 @@
     let i = 1;
     let secIdx = 0;
     let tableCount = 0;
-    const maxTables = mode === "rich" ? 3 : 0;
+    const maxTables = isRich ? 3 : 0;
 
     while (i < paras.length) {
       // Section Heading
@@ -859,7 +1361,7 @@
       secIdx += 1;
 
       if (
-        mode === "rich" &&
+        isRich &&
         tableCount < maxTables &&
         ((secIdx === 1 && paras.length >= 6) || (secIdx > 1 && secIdx % 2 === 1 && i < paras.length - 1))
       ) {
@@ -874,13 +1376,411 @@
     bodyEl.appendChild(outro);
   }
 
+  function renderRootCauseTemplate(bodyEl, paras, rng, isRich) {
+    const pack = getTemplatePack("root-cause");
+    if (isRich && pack.table) bodyEl.appendChild(createTableFromSpec(pack.table));
+
+    let i = 0;
+    let secIdx = 0;
+    let placedCode = false;
+    while (i < paras.length) {
+      const chunkSize = Math.min(paras.length - i, 3 + Math.floor(rng() * 3));
+      if (secIdx > 0) {
+        const hText = pack.headings[(secIdx - 1) % pack.headings.length];
+        bodyEl.appendChild(makeClaudeHeading(hText));
+      }
+      for (let k = 0; k < chunkSize; k++) {
+        const p = document.createElement("p");
+        appendDecoratedParagraph(p, paras[i + k], rng, pack, k === 0 || rng() < 0.45);
+        bodyEl.appendChild(p);
+      }
+      i += chunkSize;
+      secIdx += 1;
+      if (isRich && !placedCode && pack.codeBlock && (secIdx >= 2 || i >= paras.length)) {
+        bodyEl.appendChild(createCodeBlockElement(pack.codeBlock));
+        placedCode = true;
+      }
+    }
+  }
+
+  function renderCodeWalkthroughTemplate(bodyEl, paras, rng, isRich) {
+    const pack = getTemplatePack("code-walkthrough");
+    const lead = document.createElement("p");
+    appendDecoratedParagraph(lead, paras[0], rng, pack, true);
+    bodyEl.appendChild(lead);
+
+    let i = 1;
+    let secIdx = 0;
+    const codeBlocks = Array.isArray(pack.codeBlocks) ? pack.codeBlocks : [];
+    let codeIdx = 0;
+
+    while (i < paras.length) {
+      const hText = pack.headings[secIdx % pack.headings.length];
+      bodyEl.appendChild(makeClaudeHeading(hText));
+      const chunkSize = Math.min(paras.length - i, 3 + Math.floor(rng() * 3));
+
+      if (secIdx % 2 === 1) {
+        const ul = document.createElement("ul");
+        ul.className = "claude-list";
+        for (let k = 0; k < chunkSize; k++) {
+          const li = document.createElement("li");
+          appendDecoratedParagraph(li, paras[i + k], rng, pack, true);
+          ul.appendChild(li);
+        }
+        bodyEl.appendChild(ul);
+      } else {
+        for (let k = 0; k < chunkSize; k++) {
+          const p = document.createElement("p");
+          appendDecoratedParagraph(p, paras[i + k], rng, pack, k === 0);
+          bodyEl.appendChild(p);
+        }
+      }
+
+      if (isRich && codeIdx < codeBlocks.length) {
+        bodyEl.appendChild(createCodeBlockElement(codeBlocks[codeIdx++]));
+      }
+      i += chunkSize;
+      secIdx += 1;
+    }
+
+    if (isRich) {
+      bodyEl.appendChild(createMsgActionsElement(pack.actionTime || "Just now"));
+    }
+  }
+
+  function renderSpecTableTemplate(bodyEl, paras, rng, isRich) {
+    const pack = getTemplatePack("spec-table");
+    if (isRich && pack.headerCode) {
+      bodyEl.appendChild(createCodeBlockElement(pack.headerCode));
+    }
+    const lead = document.createElement("p");
+    appendDecoratedParagraph(lead, paras[0], rng, pack, false);
+    bodyEl.appendChild(lead);
+
+    let i = 1;
+    let secIdx = 0;
+    let placedTable = false;
+
+    while (i < paras.length) {
+      const hText = pack.headings[secIdx % pack.headings.length];
+      bodyEl.appendChild(makeClaudeHeading(hText));
+      const chunkSize = Math.min(paras.length - i, 4 + Math.floor(rng() * 3));
+
+      if (secIdx === 0) {
+        const ol = document.createElement("ol");
+        ol.className = "claude-ol";
+        for (let k = 0; k < chunkSize; k++) {
+          const li = document.createElement("li");
+          appendDecoratedParagraph(li, paras[i + k], rng, pack, k % 2 === 0);
+          ol.appendChild(li);
+        }
+        bodyEl.appendChild(ol);
+      } else {
+        for (let k = 0; k < chunkSize; k++) {
+          const p = document.createElement("p");
+          appendDecoratedParagraph(p, paras[i + k], rng, pack, k === 0);
+          bodyEl.appendChild(p);
+        }
+      }
+
+      i += chunkSize;
+      secIdx += 1;
+
+      if (isRich && !placedTable && pack.table && (secIdx >= 2 || i >= paras.length)) {
+        bodyEl.appendChild(createTableFromSpec(pack.table));
+        placedTable = true;
+      }
+    }
+  }
+
+  function renderReviewDiffTemplate(bodyEl, paras, rng, isRich) {
+    const pack = getTemplatePack("review-diff");
+    let i = 0;
+    let secIdx = 0;
+    let placedDiff = false;
+
+    while (i < paras.length) {
+      const hText = pack.headings[secIdx % pack.headings.length];
+      bodyEl.appendChild(makeClaudeHeading(hText));
+      const chunkSize = Math.min(paras.length - i, 3 + Math.floor(rng() * 3));
+
+      if (secIdx === 2) {
+        const ol = document.createElement("ol");
+        ol.className = "claude-ol";
+        for (let k = 0; k < chunkSize; k++) {
+          const li = document.createElement("li");
+          appendDecoratedParagraph(li, paras[i + k], rng, pack, true);
+          ol.appendChild(li);
+        }
+        bodyEl.appendChild(ol);
+      } else {
+        for (let k = 0; k < chunkSize; k++) {
+          const p = document.createElement("p");
+          appendDecoratedParagraph(p, paras[i + k], rng, pack, k === 0 || rng() < 0.4);
+          bodyEl.appendChild(p);
+        }
+      }
+
+      if (isRich && !placedDiff && pack.diffBlock && secIdx >= 1) {
+        bodyEl.appendChild(createCodeBlockElement(pack.diffBlock));
+        placedDiff = true;
+      }
+      i += chunkSize;
+      secIdx += 1;
+    }
+
+    if (isRich && Array.isArray(pack.blockquote) && pack.blockquote.length > 0) {
+      bodyEl.appendChild(makeClaudeHeading(pack.headings[pack.headings.length - 1] || "建議回覆的內容"));
+      bodyEl.appendChild(createBlockquoteElement(pack.blockquote));
+    }
+  }
+
+  function renderToolTraceTemplate(bodyEl, paras, rng, isRich) {
+    const pack = getTemplatePack("tool-trace");
+    const pills = Array.isArray(pack.pills) ? pack.pills : [];
+    let i = 0;
+    let secIdx = 0;
+    let pillIdx = 0;
+
+    while (i < paras.length) {
+      if (isRich && pillIdx < pills.length) {
+        bodyEl.appendChild(createToolPillElement(pills[pillIdx++]));
+      }
+      if (secIdx > 0 && secIdx % 2 === 1) {
+        const hText = pack.headings[Math.floor(secIdx / 2) % pack.headings.length];
+        bodyEl.appendChild(makeClaudeHeading(hText));
+      }
+
+      const chunkSize = Math.min(paras.length - i, 2 + Math.floor(rng() * 3));
+      if (secIdx >= 3 && secIdx % 2 === 0) {
+        const ul = document.createElement("ul");
+        ul.className = "claude-list";
+        for (let k = 0; k < chunkSize; k++) {
+          const li = document.createElement("li");
+          appendDecoratedParagraph(li, paras[i + k], rng, pack, true);
+          ul.appendChild(li);
+        }
+        bodyEl.appendChild(ul);
+      } else {
+        for (let k = 0; k < chunkSize; k++) {
+          const p = document.createElement("p");
+          appendDecoratedParagraph(p, paras[i + k], rng, pack, k === 0);
+          bodyEl.appendChild(p);
+        }
+      }
+
+      i += chunkSize;
+      secIdx += 1;
+    }
+  }
+
+  function renderStatusMatrixTemplate(bodyEl, paras, rng, isRich) {
+    const pack = getTemplatePack("status-matrix");
+    if (isRich && pack.topPill) {
+      bodyEl.appendChild(createToolPillElement(pack.topPill));
+    }
+    const lead = document.createElement("p");
+    appendDecoratedParagraph(lead, paras[0], rng, pack, true);
+    bodyEl.appendChild(lead);
+
+    if (isRich && pack.table) {
+      bodyEl.appendChild(createTableFromSpec(pack.table));
+    }
+
+    let i = 1;
+    let secIdx = 0;
+    while (i < paras.length) {
+      const hText = pack.headings[secIdx % pack.headings.length];
+      bodyEl.appendChild(makeClaudeHeading(hText));
+      const chunkSize = Math.min(paras.length - i, 3 + Math.floor(rng() * 3));
+
+      if (secIdx === 0) {
+        const ol = document.createElement("ol");
+        ol.className = "claude-ol";
+        for (let k = 0; k < chunkSize; k++) {
+          const li = document.createElement("li");
+          appendDecoratedParagraph(li, paras[i + k], rng, pack, k === 0);
+          ol.appendChild(li);
+        }
+        bodyEl.appendChild(ol);
+      } else if (secIdx % 2 === 1) {
+        const ul = document.createElement("ul");
+        ul.className = "claude-list";
+        for (let k = 0; k < chunkSize; k++) {
+          const li = document.createElement("li");
+          appendDecoratedParagraph(li, paras[i + k], rng, pack, false);
+          ul.appendChild(li);
+        }
+        bodyEl.appendChild(ul);
+      } else {
+        for (let k = 0; k < chunkSize; k++) {
+          const p = document.createElement("p");
+          appendDecoratedParagraph(p, paras[i + k], rng, pack, k === 0);
+          bodyEl.appendChild(p);
+        }
+      }
+
+      i += chunkSize;
+      secIdx += 1;
+    }
+  }
+
+  function renderClaudeFormattedBody(bodyEl, ch, mode) {
+    bodyEl.innerHTML = "";
+    const paras = ch.paragraphs || [];
+    if (paras.length === 0) {
+      const emptyP = document.createElement("p");
+      emptyP.textContent = "（本章暫無內容）";
+      bodyEl.appendChild(emptyP);
+      return;
+    }
+
+    if (mode === "plain") {
+      for (const text of paras) {
+        const p = document.createElement("p");
+        p.textContent = text;
+        bodyEl.appendChild(p);
+      }
+      return;
+    }
+
+    const templateId = pickChapterTemplate(ch, false);
+    const rng = makeRng(`${ch.title || ""}:${ch.index ?? 0}:${paras.length}:${templateId}`);
+    const isRich = mode === "rich";
+
+    switch (templateId) {
+      case "root-cause":
+        renderRootCauseTemplate(bodyEl, paras, rng, isRich);
+        break;
+      case "code-walkthrough":
+        renderCodeWalkthroughTemplate(bodyEl, paras, rng, isRich);
+        break;
+      case "spec-table":
+        renderSpecTableTemplate(bodyEl, paras, rng, isRich);
+        break;
+      case "review-diff":
+        renderReviewDiffTemplate(bodyEl, paras, rng, isRich);
+        break;
+      case "tool-trace":
+        renderToolTraceTemplate(bodyEl, paras, rng, isRich);
+        break;
+      case "status-matrix":
+        renderStatusMatrixTemplate(bodyEl, paras, rng, isRich);
+        break;
+      case "jira-report":
+      default:
+        renderJiraReportTemplate(bodyEl, paras, rng, isRich);
+        break;
+    }
+  }
+
+  function pickWorkPrompt(rawPrompt = "") {
+    if (state.settings.disguise_prompt === false) {
+      return rawPrompt;
+    }
+    const pool =
+      Array.isArray(state.disguise.prompts) && state.disguise.prompts.length > 0
+        ? state.disguise.prompts
+        : DEFAULT_WORK_PROMPTS;
+    if (pool.length === 1) return pool[0];
+    let idx = Math.floor(Math.random() * pool.length);
+    if (idx === state.lastWorkPromptIdx) {
+      idx = (idx + 1) % pool.length;
+    }
+    state.lastWorkPromptIdx = idx;
+    return pool[idx];
+  }
+
+  function getTocGroups() {
+    if (Array.isArray(state.disguise.toc_groups) && state.disguise.toc_groups.length > 0) {
+      return state.disguise.toc_groups;
+    }
+    return DEFAULT_TOC_GROUPS;
+  }
+
+  function getBossViewsPool() {
+    if (Array.isArray(state.disguise.boss_views) && state.disguise.boss_views.length > 0) {
+      return state.disguise.boss_views;
+    }
+    if (state.disguise.boss_view && typeof state.disguise.boss_view === "object") {
+      return [state.disguise.boss_view, ...DEFAULT_BOSS_VIEWS.slice(1)];
+    }
+    return DEFAULT_BOSS_VIEWS;
+  }
+
+  function getDisguisedTocEntry(chIndex) {
+    const groups = getTocGroups();
+    const flat = [];
+    for (const g of groups) {
+      const gName = g.group || "workspace";
+      for (const label of g.items || []) {
+        flat.push({ group: gName, label });
+      }
+    }
+    if (!flat.length) return { group: "workspace", label: `Task #${chIndex + 1}` };
+    const slot = flat[chIndex % flat.length];
+    const round = Math.floor(chIndex / flat.length);
+    return {
+      group: slot.group,
+      label: round > 0 ? `${slot.label} (#${round + 1})` : slot.label,
+    };
+  }
+
+  function renderTocSearchHits(hits, kw) {
+    const listEl = el("toc-list");
+    listEl.innerHTML = "";
+    if (!hits || !hits.length) {
+      const hint = document.createElement("div");
+      hint.className = "side-hint";
+      hint.textContent = kw
+        ? `在已快取章節中找不到「${kw}」（可先按 ⬇30 預載後再搜）`
+        : "切換為內文搜尋：請輸入關鍵字並按 Enter。";
+      listEl.appendChild(hint);
+      return;
+    }
+    for (const hit of hits) {
+      const card = document.createElement("div");
+      card.className = "search-snippet";
+      const t = document.createElement("div");
+      t.className = "search-snippet-title";
+      t.textContent = hit.chapter_title;
+      const b = document.createElement("div");
+      b.className = "search-snippet-body";
+      b.textContent = hit.snippet;
+      card.appendChild(t);
+      card.appendChild(b);
+      card.addEventListener("click", () => {
+        state.lastUserPrompt = "";
+        loadChapterIndex(hit.chapter_index);
+      });
+      listEl.appendChild(card);
+    }
+  }
+
   function renderToc() {
     const listEl = el("toc-list");
     const kw = (el("toc-filter").value || "").trim().toLowerCase();
     const activeIdx = state.chapter ? state.chapter.index : -1;
-    el("toc-book-label").textContent = state.activeBook
-      ? `${state.activeBook.display_title || state.activeBook.title} (${state.chapters.length})`
-      : "章節目錄";
+    const disguiseToc = Boolean(state.settings.toc_disguise) || state.bossMode;
+    const labelEl = el("toc-book-label");
+
+    if (state.activeBook) {
+      const realBook = state.activeBook.display_title || state.activeBook.title;
+      if (disguiseToc) {
+        labelEl.textContent = `${state.disguise.repo_name || "core-api-service"} (${state.chapters.length})`;
+        labelEl.title = realBook;
+      } else {
+        labelEl.textContent = `${realBook} (${state.chapters.length})`;
+        labelEl.title = realBook;
+      }
+    } else {
+      labelEl.textContent = "章節目錄";
+      labelEl.title = "";
+    }
+
+    if (state.tocSearchMode === "content") {
+      return;
+    }
 
     listEl.innerHTML = "";
     if (!state.chapters.length) {
@@ -892,15 +1792,31 @@
     }
 
     let activeBtn = null;
+    let lastGroup = null;
     for (const ch of state.chapters) {
-      if (kw && !ch.title.toLowerCase().includes(kw)) continue;
+      const fake = disguiseToc ? getDisguisedTocEntry(ch.index) : null;
+      const displayLabel = fake ? fake.label : ch.title;
+      if (
+        kw &&
+        !ch.title.toLowerCase().includes(kw) &&
+        !(fake && fake.label.toLowerCase().includes(kw))
+      ) {
+        continue;
+      }
+      if (fake && fake.group !== lastGroup) {
+        lastGroup = fake.group;
+        const grpEl = document.createElement("div");
+        grpEl.className = "toc-group-label";
+        grpEl.textContent = `${fake.group} ⌄`;
+        listEl.appendChild(grpEl);
+      }
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "toc-item" + (ch.index === activeIdx ? " active" : "");
-      btn.textContent = ch.title;
+      btn.textContent = displayLabel;
       btn.title = ch.title;
       btn.addEventListener("click", () => {
-        state.lastUserPrompt = "";
+        state.lastUserPrompt = pickWorkPrompt("");
         loadChapterIndex(ch.index);
       });
       listEl.appendChild(btn);
@@ -934,8 +1850,16 @@
 
       const title = document.createElement("div");
       title.className = "book-title";
-      title.textContent = b.display_title || b.title;
-      title.title = b.display_title || b.title;
+      const realBookName = b.display_title || b.title;
+      title.textContent = realBookName;
+      title.title = realBookName;
+      const addedCount = state.bookUpdates[b.book_id] || 0;
+      if (addedCount > 0) {
+        const badge = document.createElement("span");
+        badge.className = "book-update-badge";
+        badge.textContent = `+${addedCount} 新章`;
+        title.appendChild(badge);
+      }
 
       const actions = document.createElement("div");
       actions.className = "book-actions";
@@ -1021,6 +1945,7 @@
   }
 
   async function openSavedBook(bookId) {
+    delete state.bookUpdates[bookId];
     state.lastUserPrompt = "";
     showToast("正在載入書籍...");
     const res = await apiCall("open_book", bookId);
@@ -1039,7 +1964,7 @@
   }
 
   async function goNextChapter(keepPrompt = false) {
-    if (keepPrompt !== true) state.lastUserPrompt = "";
+    state.lastUserPrompt = pickWorkPrompt(keepPrompt === true ? state.lastUserPrompt : "");
     if (!state.chapter) return;
     if (state.chapters.length > 0) {
       if (state.chapter.index + 1 >= state.chapters.length) {
@@ -1055,7 +1980,7 @@
   }
 
   async function goPrevChapter(keepPrompt = false) {
-    if (keepPrompt !== true) state.lastUserPrompt = "";
+    state.lastUserPrompt = pickWorkPrompt(keepPrompt === true ? state.lastUserPrompt : "");
     if (!state.chapter) return;
     if (state.chapters.length > 0) {
       if (state.chapter.index <= 0) {
@@ -1075,6 +2000,7 @@
       showToast("請先開啟有目錄的小說");
       return;
     }
+    state.lastUserPrompt = pickWorkPrompt(state.lastUserPrompt);
     const re = new RegExp(`第\\s*0*${num}\\s*[章回節节]`);
     let targetIdx = state.chapters.findIndex((c) => re.test(c.title));
     if (targetIdx < 0) {
@@ -1085,6 +2011,9 @@
 
   async function reloadCurrentChapter() {
     if (!state.chapter) return;
+    const key = getChapterKey(state.chapter);
+    delete state.chapterTemplates[key];
+    state.currentChapterKey = null;
     if (state.chapters.length > 0 && state.activeBook) {
       await loadChapterIndex(state.chapter.index, true);
     } else if (state.chapter.url) {
@@ -1159,15 +2088,27 @@
 
     if (state.bossMode) {
       const p = state.disguise || {};
-      el("topbar-title").textContent = p.boss_title || "版號與功能確認";
+      const pool = getBossViewsPool();
+      let pickIdx = 0;
+      if (pool.length > 1) {
+        const candidates = pool.map((_, i) => i).filter((i) => i !== state.lastBossViewIdx);
+        pickIdx = candidates[Math.floor(Math.random() * candidates.length)];
+      }
+      state.lastBossViewIdx = pickIdx;
+      const pickedView = pool[pickIdx];
+      renderBossViewFromDisguise(pickedView);
+
+      el("topbar-title").textContent = (pickedView && pickedView.title) || p.boss_title || "版號與功能確認";
       el("composer-input").placeholder = "Type / for commands";
       el("meta-book-text").textContent = p.repo_name || "core-api-service";
       el("meta-source-text").textContent = "Local";
       el("meta-branch-text").textContent = p.branch_name || "main";
       el("insp-diff-add").textContent = p.boss_diff_add || "+1,284";
+      renderToc();
     } else {
       el("composer-input").placeholder = "輸入「下一章」、「第N章」、貼上網址或 / 指令...";
       renderChapter();
+      renderToc();
     }
   }
 
@@ -1227,8 +2168,20 @@
         const nextStream = order[(order.indexOf(state.settings.claude_stream || "normal") + 1) % order.length];
         await patchSettings({ claude_stream: nextStream });
         showToast(`顯示方式：${nextStream}`);
+      } else if (low === "/toc-disguise") {
+        const nextVal = !Boolean(state.settings.toc_disguise);
+        await patchSettings({ toc_disguise: nextVal });
+        renderChapter();
+        renderToc();
+        showToast(nextVal ? "已開啟左側目錄工作偽裝" : "已關閉左側目錄工作偽裝");
+      } else if (low === "/prefetch") {
+        el("btn-toc-prefetch").click();
+      } else if (low === "/import") {
+        el("btn-import-local").click();
+      } else if (low === "/updates") {
+        el("btn-check-updates").click();
       } else {
-        showToast("可用指令：/next, /prev, /reload, /toc, /books, /boss, /demo, /zh, /style, /stream");
+        showToast("可用指令：/next, /prev, /reload, /toc, /books, /boss, /demo, /zh, /style, /stream, /toc-disguise, /prefetch, /import, /updates");
       }
       return;
     }
@@ -1500,7 +2453,132 @@
     el("btn-prev-bottom").addEventListener("click", goPrevChapter);
     el("btn-next-bottom").addEventListener("click", goNextChapter);
 
-    el("toc-filter").addEventListener("input", renderToc);
+    el("toc-filter").addEventListener("input", () => {
+      if (state.tocSearchMode === "title") {
+        renderToc();
+      }
+    });
+    el("toc-filter").addEventListener("keydown", async (e) => {
+      if (e.key !== "Enter" || state.tocSearchMode !== "content") return;
+      if (!state.activeBook) {
+        showToast("請先開啟小說");
+        return;
+      }
+      const kw = el("toc-filter").value.trim();
+      if (!kw) {
+        renderTocSearchHits([], "");
+        return;
+      }
+      const res = await apiCall("search_in_book", state.activeBook.book_id, kw);
+      if (res && res.ok) {
+        renderTocSearchHits(res.hits, kw);
+      } else if (res) {
+        showToast(res.error || "搜尋失敗");
+      }
+    });
+
+    el("btn-toc-search-mode").addEventListener("click", () => {
+      const next = state.tocSearchMode === "title" ? "content" : "title";
+      state.tocSearchMode = next;
+      const btn = el("btn-toc-search-mode");
+      btn.textContent = next === "content" ? "內文" : "標題";
+      btn.classList.toggle("active", next === "content");
+      el("toc-filter").placeholder =
+        next === "content" ? "搜尋已快取章節內文 (Enter)..." : "過濾章節標題...";
+      if (next === "content") {
+        renderTocSearchHits([], el("toc-filter").value.trim());
+      } else {
+        renderToc();
+      }
+    });
+
+    el("btn-toc-disguise").addEventListener("click", async () => {
+      const nextVal = !Boolean(state.settings.toc_disguise);
+      await patchSettings({ toc_disguise: nextVal });
+      renderChapter();
+      renderToc();
+      showToast(nextVal ? "已偽裝左側目錄與書名" : "已顯示真實章節目錄");
+    });
+
+    el("btn-toc-prefetch").addEventListener("click", async () => {
+      if (!state.activeBook) {
+        showToast("請先開啟小說");
+        return;
+      }
+      const startIdx = state.chapter ? state.chapter.index + 1 : 0;
+      const res = await apiCall("start_prefetch_batch", state.activeBook.book_id, startIdx, 30);
+      if (!res || !res.ok) {
+        showToast(res ? res.error : "無法啟動預載");
+        return;
+      }
+      if (!res.running) {
+        showToast(`接下來 ${res.total} 章皆已在快取中`);
+        return;
+      }
+      el("prefetch-bar").classList.remove("hidden");
+      el("prefetch-text").textContent = `背景預載中：${res.done}/${res.total}`;
+      clearInterval(state.prefetchTimer);
+      state.prefetchTimer = setInterval(async () => {
+        const st = await apiCall("get_prefetch_status");
+        if (!st || !st.ok) {
+          clearInterval(state.prefetchTimer);
+          return;
+        }
+        el("prefetch-text").textContent = `背景預載中：${st.done}/${st.total}`;
+        if (!st.running) {
+          clearInterval(state.prefetchTimer);
+          el("prefetch-bar").classList.add("hidden");
+          const downloaded = Math.max(0, st.done - st.cached_skipped - st.failed);
+          showToast(`預載完成：新下載 ${downloaded} 章，已快取 ${st.cached_skipped} 章`);
+        }
+      }, 650);
+    });
+
+    el("btn-prefetch-cancel").addEventListener("click", async () => {
+      clearInterval(state.prefetchTimer);
+      await apiCall("cancel_prefetch_batch");
+      el("prefetch-bar").classList.add("hidden");
+      showToast("已停止背景預載");
+    });
+
+    el("btn-import-local").addEventListener("click", async () => {
+      showToast("請選擇本機 .txt 或 .epub 小說檔...", 2000);
+      const res = await apiCall("import_local_novel", null);
+      if (!res || res.cancelled) return;
+      if (!res.ok) {
+        showToast(res.error || "匯入失敗", 4000);
+        return;
+      }
+      applyStatePayload(res, 0, { stream: true });
+      switchLeftPanel("toc");
+      showToast(`已匯入《${res.active_book.title}》（${res.chapters.length} 章）`);
+    });
+
+    el("btn-check-updates").addEventListener("click", async () => {
+      showToast("正在檢查書架全部線上小說更新...", 3000);
+      const res = await apiCall("check_bookshelf_updates");
+      if (!res || !res.ok) {
+        showToast("更新檢查失敗");
+        return;
+      }
+      if (res.books) state.books = res.books;
+      state.bookUpdates = {};
+      for (const u of res.updated || []) {
+        state.bookUpdates[u.book_id] = u.added;
+        if (state.activeBook && state.activeBook.book_id === u.book_id) {
+          const rf = await apiCall("refresh_toc", u.book_id);
+          if (rf && rf.ok && rf.chapters) state.chapters = rf.chapters;
+        }
+      }
+      renderBookshelf();
+      renderToc();
+      if ((res.updated || []).length > 0) {
+        showToast(`發現 ${res.updated.length} 本小說有新章節！`);
+      } else {
+        showToast(`已檢查 ${res.checked} 本小說，目前皆為最新章節`);
+      }
+    });
+
     el("btn-toc-refresh").addEventListener("click", async () => {
       if (!state.activeBook) return;
       showToast("正在更新目錄...");
@@ -1552,6 +2630,14 @@
         cancelActiveStream(true);
       }
     });
+    el("set-toc-disguise").addEventListener("change", async (e) => {
+      await patchSettings({ toc_disguise: e.target.value === "true" });
+      renderChapter();
+      renderToc();
+    });
+    el("set-disguise-prompt").addEventListener("change", (e) => {
+      patchSettings({ disguise_prompt: e.target.value === "true" });
+    });
     el("set-indent").addEventListener("change", (e) => {
       patchSettings({ desktop_indent: Number(e.target.value) });
     });
@@ -1565,8 +2651,18 @@
       patchSettings({ theme: e.target.value });
     });
     el("btn-save-rules").addEventListener("click", async () => {
-      const res = await apiCall("save_custom_ad_rules", el("set-ad-rules").value);
-      if (res && res.ok) showToast("已儲存自訂去廣告規則（重抓章節後生效）");
+      const bookId = state.activeBook ? state.activeBook.book_id : null;
+      const chIdx = state.chapter ? state.chapter.index : null;
+      const res = await apiCall("save_custom_ad_rules", el("set-ad-rules").value, bookId, chIdx);
+      if (res && res.ok) {
+        if (res.chapter) {
+          state.chapter = res.chapter;
+          renderChapter({ stream: false });
+          showToast("已儲存並即時套用去廣告規則");
+        } else {
+          showToast("已儲存自訂去廣告規則");
+        }
+      }
     });
 
     // More menu

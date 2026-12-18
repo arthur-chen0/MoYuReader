@@ -600,10 +600,10 @@
           <h3>仿 Claude 桌面版（<code>moyu-reader-app</code>）</h3>
           <p class="muted">模擬 Claude Desktop 深色三欄介面，所有功能集中於左側欄。</p>
           <ul>
-            <li>無邊框深色標題列＋八方向視窗拖曳縮放＋左右側欄拖曳調整寬度</li>
-            <li><strong>Claude 報告風偽裝排版</strong>：穿插條列清單、工單標籤、粗體與假進度表格</li>
-            <li><strong>自然語言對話換章</strong>：底部輸入框打「下一章」、「第200章」直接跳轉</li>
-            <li><strong>F12 老闆鍵</strong>：瞬間切為完整的技術除錯對話畫面</li>
+            <li><strong>7 套隨機偽裝模板＋串流輸出</strong>：切章隨機套用報告/Diff/Code/狀態表等模板，支援逐段串流顯示</li>
+            <li><strong>全方位防露餡</strong>：左側目錄可偽裝成專案群組、輸入「下一章」氣泡自動改寫成工作提問</li>
+            <li><strong>離線與書架效率</strong>：支援本地 TXT/EPUB 匯入、背景預載 30 章、全部追更、書內快取搜尋</li>
+            <li><strong>多組隨機 F12 老闆鍵</strong>：每次按鍵隨機切換不同技術除錯對話，並支援即時套用去廣告規則</li>
           </ul>
         </div>
       </div>
@@ -622,7 +622,8 @@
       <!-- Tab 1: Claude Desktop Simulator -->
       <div id="sim-claude">
         <div class="mode-switch-bar">
-          <button class="btn-pill active" data-cl-style="rich" type="button">Claude 報告風（含假表格/條列/粗體）</button>
+          <button class="btn-pill active" data-cl-style="rich" type="button">Claude 偽裝風（7 套隨機模板）</button>
+          <button class="btn-pill" id="btn-sim-next-tpl" type="button">🎲 切換模板預覽</button>
           <button class="btn-pill" data-cl-style="plain" type="button">純淨小說排版</button>
           <button class="btn-pill" data-cl-style="boss" type="button">老闆鍵偽裝畫面 (F12)</button>
         </div>
@@ -846,7 +847,7 @@ uv run moyu-reader-app --demo</pre>
           <h3>個人化本地偽裝（<code>disguise.json</code>，不上傳 GitHub）</h3>
           <ul>
             <li><strong>存放位置：</strong><code>~/.novel-reader/disguise.json</code>（Windows 為 <code>C:\Users\&lt;你的帳號&gt;\.novel-reader\disguise.json</code>），位於 Git 倉庫外且已列入 <code>.gitignore</code>，推送 GitHub 時不會外洩。</li>
-            <li><strong>可覆寫項目：</strong>可只填寫需要的欄位，包含帳號（<code>avatar</code> / <code>user_name</code> / <code>org_name</code>）、右側環境與連線（<code>repo_name</code> / <code>repo_path</code> / <code>branch_name</code> / <code>connectors</code>）、報告風假資料（<code>headings</code> / <code>tickets</code> / <code>chips</code> / <code>tables</code>）及老闆鍵對話（<code>boss_title</code> / <code>boss_diff_add</code> / <code>boss_view</code>，內文支援 <code>**粗體**</code> 與 <code>`程式碼`</code>）。</li>
+            <li><strong>可覆寫項目：</strong>可只填寫需要的欄位，包含帳號（<code>avatar</code> / <code>user_name</code> / <code>org_name</code>）、右側環境與連線（<code>repo_name</code> / <code>repo_path</code> / <code>branch_name</code> / <code>connectors</code>）、7 套隨機模板內容（<code>headings</code> / <code>tickets</code> / <code>tables</code> / <code>template_packs</code>）、左側目錄與提問語句偽裝（<code>toc_groups</code> / <code>prompts</code>）及多組隨機老闆鍵對話（<code>boss_views</code>）。</li>
             <li><strong>生效與備份：</strong>編輯後重開桌面版立即套用；未建立或格式錯誤會安全退回泛用預設值。換機時直接複製該檔即可。</li>
           </ul>
         </div>
@@ -979,6 +980,7 @@ uv run moyu-reader-app --demo</pre>
 
     let simChIdx = 0;
     let simClStyle = "rich";
+    let simTplIdx = 0;
     let simUserPrompt = "";
 
     function renderClaudeSim() {
@@ -1019,6 +1021,63 @@ uv run moyu-reader-app --demo</pre>
         return;
       }
 
+      const tplKind = simTplIdx % 4;
+      if (tplKind === 1) {
+        body.innerHTML = `
+          ${echoHtml}
+          <div style="font-weight:700;font-size:15px;margin-bottom:6px;">${ch.title}</div>
+          <table class="cl-table">
+            <thead><tr><th>Status</th><th>Cache Layer</th><th>Active</th><th>結果</th></tr></thead>
+            <tbody>
+              <tr><td>1 connect</td><td><code>STATE_CONNECTED</code></td><td>1</td><td>正常</td></tr>
+              <tr><td>0 timeout</td><td><code>STATE_STALE</code></td><td>0</td><td>逾時重試後歸零</td></tr>
+            </tbody>
+          </table>
+          <p><span style="color:#6b9eff;text-decoration:underline;">session_store.py:142</span>：${ch.paras[0]}</p>
+          <div class="cl-h3">修正方向（status=0）</div>
+          <p>${ch.paras[1]}</p>
+          <pre style="background:#161615;border:1px solid #2d2d2a;border-radius:8px;padding:10px;font-size:12px;color:#dcdad4;overflow-x:auto;">prev_active = session_state.active
+if status_code == 0 and prev_active:
+    session_state.active = prev_active</pre>
+          <p>${ch.paras[2]} ${ch.paras[3]}</p>
+        `;
+        return;
+      }
+
+      if (tplKind === 2) {
+        body.innerHTML = `
+          ${echoHtml}
+          <div style="font-weight:700;font-size:15px;margin-bottom:6px;">${ch.title}</div>
+          <div class="cl-h3">⚠️ 一、設定方向與 Git Diff 確認</div>
+          <p>${ch.paras[0]}</p>
+          <pre style="background:#161615;border:1px solid #2d2d2a;border-radius:8px;padding:10px;font-size:12px;overflow-x:auto;"><span style="color:#f87171;">- legacy_poll_interval_ms: 100,</span>
+<span style="color:#4ade80;">+ default_poll_interval_ms: 250,</span></pre>
+          <p>${ch.paras[1]} ${ch.paras[2]}</p>
+          <div class="cl-h3">建議回覆草稿</div>
+          <blockquote style="border-left:2px solid #484844;padding-left:12px;color:#c9c7c1;margin:8px 0;">
+            <p>${ch.paras[3]}</p>
+          </blockquote>
+        `;
+        return;
+      }
+
+      if (tplKind === 3) {
+        body.innerHTML = `
+          ${echoHtml}
+          <div style="font-weight:700;font-size:15px;margin-bottom:6px;">${ch.title}</div>
+          <p style="color:#8f8d88;font-size:12px;">Searched code, ran 2 commands, read 2 files ›</p>
+          <p>${ch.paras[0]}</p>
+          <p style="color:#8f8d88;font-size:12px;">Created check_hash.py, ran 3 commands <span style="color:#4ade80;">+7</span> ›</p>
+          <div class="cl-h3">狀態轉換流程檢查</div>
+          <ul class="cl-ul">
+            <li><span style="color:#6b9eff;text-decoration:underline;">state_api.py:65</span>：${ch.paras[1]}</li>
+            <li>${ch.paras[2]} <code>STATUS_CONNECTED</code></li>
+          </ul>
+          <p>${ch.paras[3]}</p>
+        `;
+        return;
+      }
+
       body.innerHTML = `
         ${echoHtml}
         <div style="font-weight:700;font-size:15px;margin-bottom:6px;">${ch.title}</div>
@@ -1038,6 +1097,15 @@ uv run moyu-reader-app --demo</pre>
         <p>${ch.paras[3]}</p>
       `;
     }
+
+    document.getElementById("btn-sim-next-tpl").addEventListener("click", () => {
+      simClStyle = "rich";
+      simTplIdx = (simTplIdx + 1) % 4;
+      document.querySelectorAll("[data-cl-style]").forEach((b) => {
+        b.classList.toggle("active", b.dataset.clStyle === "rich");
+      });
+      renderClaudeSim();
+    });
 
     document.querySelectorAll("[data-cl-style]").forEach((btn) => {
       btn.addEventListener("click", () => {

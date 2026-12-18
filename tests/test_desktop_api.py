@@ -40,6 +40,13 @@ def test_desktop_ui_assets_exist_and_parse():
     assert soup.select_one("#set-desktop-font") is not None
     assert soup.select_one("#set-claude-style") is not None
     assert soup.select_one("#set-claude-stream") is not None
+    assert soup.select_one("#set-toc-disguise") is not None
+    assert soup.select_one("#set-disguise-prompt") is not None
+    assert soup.select_one("#btn-toc-disguise") is not None
+    assert soup.select_one("#btn-toc-prefetch") is not None
+    assert soup.select_one("#btn-toc-search-mode") is not None
+    assert soup.select_one("#btn-import-local") is not None
+    assert soup.select_one("#btn-check-updates") is not None
     assert soup.select_one("#btn-stream-skip") is not None
     assert soup.select_one("#stream-dot") is not None
     edges = {el.get("data-edge") for el in soup.select(".win-edge")}
@@ -56,6 +63,11 @@ def test_desktop_ui_assets_exist_and_parse():
     css_text = css_file.read_text(encoding="utf-8")
     assert ".claude-table" in css_text
     assert ".claude-stream-cursor" in css_text
+    assert ".claude-code-block" in css_text
+    assert ".claude-blockquote" in css_text
+    assert ".claude-tool-pill" in css_text
+    assert ".claude-file-link" in css_text
+    assert ".claude-ol" in css_text
 
     js_text = js_file.read_text(encoding="utf-8")
     assert "下一章" in js_text
@@ -65,6 +77,14 @@ def test_desktop_ui_assets_exist_and_parse():
     assert "applyDisguiseProfile" in js_text
     assert "streamRenderChapter" in js_text
     assert "cancelActiveStream" in js_text
+    assert "CLAUDE_TEMPLATE_IDS" in js_text
+    assert "pickChapterTemplate" in js_text
+    assert "DEFAULT_TEMPLATE_PACKS" in js_text
+    assert "createCodeBlockElement" in js_text
+    assert "DEFAULT_WORK_PROMPTS" in js_text
+    assert "DEFAULT_TOC_GROUPS" in js_text
+    assert "DEFAULT_BOSS_VIEWS" in js_text
+    assert "pickWorkPrompt" in js_text
 
     inspector = soup.select_one("#right-inspector")
     assert inspector is not None
@@ -207,3 +227,78 @@ def test_desktop_api_loads_local_disguise_profile(tmp_path):
 
     store.disguise_path.write_text("{invalid json", encoding="utf-8")
     assert store.load_disguise_profile() == {}
+
+
+def test_desktop_api_import_search_prefetch_updates_and_live_rules(tmp_path):
+    import time
+
+    store = Storage(data_dir=tmp_path)
+    api = DesktopApi(storage=store)
+
+    # Disguise realism settings
+    s_res = api.update_settings({"toc_disguise": True, "disguise_prompt": False})
+    assert s_res["settings"]["toc_disguise"] is True
+    assert s_res["settings"]["disguise_prompt"] is False
+
+    # 1. Import local TXT and search cached chapters (including OpenCC conversion)
+    txt_file = tmp_path / "測試本地書.txt"
+    txt_file.write_text(
+        "第一章 啟航\n船長望向深藍大海。\n禁止出現自訂廣告詞行。\n\n"
+        "第二章 迷霧\n這裡出現了秘密關鍵座標。\n",
+        encoding="utf-8",
+    )
+    imp = api.import_local_novel(str(txt_file))
+    assert imp["ok"] is True
+    assert len(imp["chapters"]) == 2
+    book_id = imp["active_book"]["book_id"]
+
+    search_res = api.search_in_book(book_id, "秘密關鍵")
+    assert search_res["ok"] is True
+    assert len(search_res["hits"]) == 1
+    assert search_res["hits"][0]["chapter_index"] == 1
+
+    # 2. Live ad rule application immediately re-cleans current chapter
+    rules_res = api.save_custom_ad_rules("自訂廣告詞\n", book_id=book_id, chapter_index=0)
+    assert rules_res["ok"] is True
+    assert "chapter" in rules_res
+    assert "禁止出現自訂廣告詞行。" not in rules_res["chapter"]["paragraphs"]
+
+    # 3. Mocked web novel batch prefetch & bookshelf update check
+    chapter_count = {"n": 2}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        if url.endswith("/0205713425/"):
+            return httpx.Response(200, text='<meta name="og:novel:author" content="作者乙"/><h1>連線小說</h1>')
+        if url.endswith("/0205713425/dir"):
+            items = "".join(
+                f'<li><a href="/0205713425/1_{i}.html">第{i}章</a></li>'
+                for i in range(1, chapter_count["n"] + 1)
+            )
+            return httpx.Response(200, text=f'<ul class="all">{items}</ul>')
+        return httpx.Response(200, text='<h1>章節</h1><div class="content py-5"><p>測試正文內容。</p></div>')
+
+    web_api = DesktopApi(storage=store, transport=httpx.MockTransport(handler))
+    opened = web_api.open_url("https://www.novel543.com/0205713425/")
+    assert opened["ok"] is True
+    web_book_id = opened["active_book"]["book_id"]
+
+    # Prefetch remaining chapter in background thread
+    pf = web_api.start_prefetch_batch(web_book_id, 0, count=5)
+    assert pf["ok"] is True
+    for _ in range(30):
+        st = web_api.get_prefetch_status()
+        if not st["running"]:
+            break
+        time.sleep(0.05)
+    assert st["running"] is False
+    assert st["done"] == 2
+    assert st["failed"] == 0
+
+    # Simulate remote adding a new chapter and verify check_bookshelf_updates detects +1
+    chapter_count["n"] = 3
+    upd = web_api.check_bookshelf_updates()
+    assert upd["ok"] is True
+    assert upd["checked"] == 1
+    assert len(upd["updated"]) == 1
+    assert upd["updated"][0]["added"] == 1

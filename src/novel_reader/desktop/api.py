@@ -7,14 +7,21 @@ import ctypes
 import sys
 import threading
 import time
-from ctypes import wintypes
-from dataclasses import asdict
+from pathlib import Path
 from typing import Any
+
+if sys.platform == "win32":
+    from ctypes import wintypes
+else:  # pragma: no cover
+    wintypes = None  # type: ignore[assignment]
 
 import httpx
 
+from novel_reader.cleaner import clean_chapter_text
 from novel_reader.demo import DEMO_NOVEL_URL, get_demo_chapter, get_demo_novel
 from novel_reader.formatter import convert_chinese
+from novel_reader.importer import import_local_file
+from dataclasses import asdict
 from novel_reader.models import (
     BookshelfEntry,
     ChapterContent,
@@ -44,6 +51,16 @@ class DesktopApi:
         self._initial_demo = demo
         self._transport = transport
         self._lock = threading.Lock()
+        self._prefetch_lock = threading.Lock()
+        self._prefetch_state: dict[str, Any] = {
+            "running": False,
+            "book_id": "",
+            "done": 0,
+            "total": 0,
+            "cached_skipped": 0,
+            "failed": 0,
+            "cancel": False,
+        }
         self._window: Any = None
         self._is_maximized: bool = False
         self._resizing: bool = False
@@ -116,6 +133,12 @@ class DesktopApi:
                 raise ScraperError(f"找不到示範章節：{url}")
             return ch, True
 
+        if url.startswith("local://"):
+            cached = self.storage.get_cached_chapter(url)
+            if cached is None:
+                raise ScraperError(f"找不到本地匯入章節：{url}")
+            return cached, True
+
         if not force_refresh:
             cached = self.storage.get_cached_chapter(url)
             if cached is not None:
@@ -132,7 +155,7 @@ class DesktopApi:
         return chapter, False
 
     def _prefetch_url_async(self, url: str | None) -> None:
-        if not url or url.startswith("demo://") or self._transport is not None:
+        if not url or url.startswith(("demo://", "local://")) or self._transport is not None:
             return
         if self.storage.get_cached_chapter(url) is not None:
             return
@@ -376,7 +399,7 @@ class DesktopApi:
         entry = self.storage.get_book(book_id)
         if entry is None:
             return {"ok": False, "error": "找不到書籍資料。"}
-        if entry.url.startswith(DEMO_NOVEL_URL):
+        if entry.url.startswith((DEMO_NOVEL_URL, "local://")):
             return {"ok": True, "error": "", "books": self._list_books_payload(), "chapters": self._format_chapters_payload(self.storage.get_chapters(book_id))}
 
         adapter = self.registry.get_adapter(entry.url)
@@ -436,6 +459,8 @@ class DesktopApi:
                 "desktop_font",
                 "claude_style",
                 "claude_stream",
+                "toc_disguise",
+                "disguise_prompt",
                 "left_sidebar_width",
                 "right_sidebar_width",
             ):
@@ -446,10 +471,214 @@ class DesktopApi:
             self.registry.update_biquge_base_url(self.settings.biquge_base_url)
         return {"ok": True, "settings": self.settings.to_dict()}
 
-    def save_custom_ad_rules(self, content: str) -> dict[str, Any]:
-        """Save custom ad regex lines to ad_rules.txt."""
+    def save_custom_ad_rules(
+        self,
+        content: str,
+        book_id: str | None = None,
+        chapter_index: int | None = None,
+    ) -> dict[str, Any]:
+        """Save custom ad regex lines to ad_rules.txt and optionally re-clean current chapter."""
         self.storage.ad_rules_path.write_text(content or "", encoding="utf-8")
-        return {"ok": True, "custom_ad_rules": self._read_ad_rules_text()}
+        new_rules = self.storage.load_custom_ad_rules()
+        payload: dict[str, Any] = {
+            "ok": True,
+            "custom_ad_rules": self._read_ad_rules_text(),
+        }
+        if book_id and chapter_index is not None:
+            chapters = self.storage.get_chapters(book_id)
+            idx = int(chapter_index)
+            if 0 <= idx < len(chapters):
+                target = chapters[idx]
+                if target.url.startswith("demo://"):
+                    ch = get_demo_chapter(target.url, custom_ad_rules=new_rules)
+                    if ch is not None:
+                        payload["chapter"] = self._format_chapter_payload(ch, chapter_index=idx, cached=True)
+                else:
+                    cached = self.storage.get_cached_chapter(target.url)
+                    if cached is not None:
+                        cleaned_paras = clean_chapter_text(
+                            "\n".join(cached.paragraphs),
+                            chapter_title=cached.title,
+                            custom_patterns=new_rules,
+                        )
+                        updated_ch = ChapterContent(
+                            title=cached.title,
+                            url=cached.url,
+                            paragraphs=cleaned_paras,
+                            prev_url=cached.prev_url,
+                            next_url=cached.next_url,
+                        )
+                        self.storage.save_cached_chapter(updated_ch)
+                        payload["chapter"] = self._format_chapter_payload(
+                            updated_ch,
+                            chapter_index=idx,
+                            cached=True,
+                        )
+        return payload
+
+    def import_local_novel(self, file_path: str | None = None) -> dict[str, Any]:
+        """Import a local .txt or .epub novel file into SQLite bookshelf and cache."""
+        chosen = (file_path or "").strip()
+        if not chosen:
+            if self._window is None:
+                return {"ok": False, "error": "請提供本地檔案路徑。"}
+            import webview
+
+            selected = self._window.create_file_dialog(
+                webview.OPEN_DIALOG,
+                allow_multiple=False,
+                file_types=("小說檔案 (*.txt;*.epub)", "所有檔案 (*.*)"),
+            )
+            if not selected:
+                return {"ok": False, "cancelled": True, "error": ""}
+            chosen = selected[0] if isinstance(selected, (list, tuple)) else str(selected)
+
+        try:
+            novel, contents = import_local_file(Path(chosen))
+        except Exception as exc:
+            return {"ok": False, "error": f"匯入失敗：{exc}"}
+
+        entry = self.storage.upsert_novel(novel)
+        for ch in contents:
+            self.storage.save_cached_chapter(ch)
+        res = self.open_book(entry.book_id)
+        if res.get("ok"):
+            res["disguise"] = self.storage.load_disguise_profile()
+        return res
+
+    def start_prefetch_batch(
+        self,
+        book_id: str,
+        start_index: int = 0,
+        count: int = 30,
+    ) -> dict[str, Any]:
+        """Pre-fetch up to `count` uncached chapters in a cancellable background thread."""
+        entry = self.storage.get_book(book_id)
+        if entry is None:
+            return {"ok": False, "error": "找不到書籍資料。"}
+
+        chapters = self.storage.get_chapters(book_id)
+        if not chapters:
+            return {"ok": False, "error": "此書沒有章節目錄。"}
+
+        start = max(0, int(start_index))
+        end = min(len(chapters), start + max(1, min(100, int(count))))
+        targets = chapters[start:end]
+
+        if entry.url.startswith((DEMO_NOVEL_URL, "local://")):
+            with self._prefetch_lock:
+                self._prefetch_state = {
+                    "running": False,
+                    "book_id": book_id,
+                    "done": len(targets),
+                    "total": len(targets),
+                    "cached_skipped": len(targets),
+                    "failed": 0,
+                    "cancel": False,
+                }
+                return {"ok": True, **self._prefetch_state}
+
+        with self._prefetch_lock:
+            self._prefetch_state = {
+                "running": True,
+                "book_id": book_id,
+                "done": 0,
+                "total": len(targets),
+                "cached_skipped": 0,
+                "failed": 0,
+                "cancel": False,
+            }
+
+        def _worker() -> None:
+            for ch_info in targets:
+                with self._prefetch_lock:
+                    if self._prefetch_state["cancel"]:
+                        break
+                if self.storage.get_cached_chapter(ch_info.url) is not None:
+                    with self._prefetch_lock:
+                        self._prefetch_state["done"] += 1
+                        self._prefetch_state["cached_skipped"] += 1
+                    continue
+                try:
+                    self._fetch_chapter_sync(ch_info.url, force_refresh=False)
+                    with self._prefetch_lock:
+                        self._prefetch_state["done"] += 1
+                except Exception:
+                    with self._prefetch_lock:
+                        self._prefetch_state["done"] += 1
+                        self._prefetch_state["failed"] += 1
+            with self._prefetch_lock:
+                self._prefetch_state["running"] = False
+
+        threading.Thread(target=_worker, daemon=True).start()
+        return self.get_prefetch_status()
+
+    def get_prefetch_status(self) -> dict[str, Any]:
+        """Return current batch prefetch progress."""
+        with self._prefetch_lock:
+            return {"ok": True, **self._prefetch_state}
+
+    def cancel_prefetch_batch(self) -> dict[str, Any]:
+        """Cancel running batch prefetch."""
+        with self._prefetch_lock:
+            self._prefetch_state["cancel"] = True
+            self._prefetch_state["running"] = False
+            return {"ok": True, **self._prefetch_state}
+
+    def check_bookshelf_updates(self) -> dict[str, Any]:
+        """Check all saved web novels for new chapters and update TOC counts."""
+        books = self.storage.list_books()
+        updated: list[dict[str, Any]] = []
+        errors: list[str] = []
+        checked = 0
+
+        async def _check_all() -> None:
+            nonlocal checked
+            async with self._make_client() as client:
+                for b in books:
+                    if b.url.startswith((DEMO_NOVEL_URL, "local://")):
+                        continue
+                    checked += 1
+                    try:
+                        adapter = self.registry.get_adapter(b.url)
+                        novel = await adapter.fetch_novel(b.url, client)
+                        new_total = len(novel.chapters)
+                        if new_total > b.total_chapters:
+                            self.storage.upsert_novel(novel)
+                            updated.append(
+                                {
+                                    "book_id": b.book_id,
+                                    "title": novel.title,
+                                    "added": new_total - b.total_chapters,
+                                    "total": new_total,
+                                }
+                            )
+                    except (AntiBotError, ScraperError, Exception) as exc:
+                        errors.append(f"{b.title}：{exc}")
+
+        self._run_async(_check_all())
+        return {
+            "ok": True,
+            "checked": checked,
+            "updated": updated,
+            "errors": errors,
+            "books": self._list_books_payload(),
+        }
+
+    def search_in_book(self, book_id: str, keyword: str) -> dict[str, Any]:
+        """Search cached chapter text inside a book."""
+        if not book_id:
+            return {"ok": False, "error": "請先開啟小說。"}
+        kw = (keyword or "").strip()
+        if not kw:
+            return {"ok": True, "hits": [], "keyword": ""}
+        hits = self.storage.search_cached_chapters(
+            book_id,
+            kw,
+            zh_mode=self.settings.zh_convert,
+            limit=30,
+        )
+        return {"ok": True, "hits": hits, "keyword": kw}
 
     def win_minimize(self) -> dict[str, Any]:
         """Minimize the desktop window."""

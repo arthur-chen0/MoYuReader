@@ -5,6 +5,7 @@
 ![Desktop WebView2](https://img.shields.io/badge/Desktop-pywebview-1e1e1d)
 ![OpenCC](https://img.shields.io/badge/CJK-OpenCC%20%2B%20wcwidth-4ade80)
 ![uv](https://img.shields.io/badge/Package%20Manager-uv-6366f1)
+[![CI](https://github.com/arthur-chen0/MoYuReader/actions/workflows/ci.yml/badge.svg)](https://github.com/arthur-chen0/MoYuReader/actions/workflows/ci.yml)
 
 **MoYuReader** 是專為開發者與文字閱讀愛好者打造的雙介面中文小說閱讀器：提供 **全螢幕終端機 TUI 版 (`moyu-reader`)** 與 **仿 Claude 桌面視窗版 (`moyu-reader-app`)**，支援多站點小說爬取、DOM＋正則多層去廣告、中文排版優化、即時繁簡轉換、SQLite 書架進度記憶，以及隨時切換的老闆鍵偽裝模式。
 
@@ -23,10 +24,10 @@
 
 ### 2. 仿 Claude 桌面應用程式版（`novel-reader-app`）
 - **原生無邊框深色三欄視窗**：透過 `pywebview` + Windows Edge WebView2 呈現，無黑色命令列視窗，支援四邊與四角拖曳縮放視窗。
-- **功能全集中左側欄**：章節目錄（過濾與同步）、我的書架（收藏／更新／刪除）、跨站搜尋／貼網址、完整排版與去廣告規則設定全部整合在左側邊欄，且**左右側邊欄寬度皆可拖曳調整並自動記憶**。
-- **自然語言對話換章**：直接在下方對話框輸入「`下一章`」、「`上一章`」、「`第200章`」、「`重抓`」、「`繁體`」或貼上小說網址即可操作，如同與 Claude 對話。
-- **Claude 報告風偽裝排版（三段切換）**：完整保留 100% 小說正文與閱讀順序，同時在視覺上穿插粗體小標、圓點條列、工單編號標籤、小圖示與深色 Markdown 進度表格（支援 `報告風` / `輕度風` / `純淨模式` 即時切換）。
-- **一鍵老闆鍵（`F12` / `Esc` / 頂部 `</>` 鈕）**：瞬間切換為技術除錯對話畫面，搭配右側 `Environment / Connectors / Changes` 面板，偽裝自然不突兀。
+- **功能全集中左側欄**：章節目錄（過濾、**書內快取全文搜尋**與**背景預載 30 章**）、我的書架（收藏／**本地 `.txt` / `.epub` 匯入**／**全書架追更檢查**／刪除）、跨站搜尋／貼網址、完整排版與去廣告規則設定（**儲存後即時重洗當前章節**）全部整合在左側邊欄，且**左右側邊欄寬度皆可拖曳調整並自動記憶**。
+- **自然語言對話換章與工作氣泡改寫**：直接在下方對話框輸入「`下一章`」、「`上一章`」、「`第200章`」、「`重抓`」、「`繁體`」或貼上小說網址即可操作，並可將使用者對話氣泡自動改寫成隨機工程工作提問。
+- **7 套每章隨機不重複偽裝模板 + Claude 串流輸出**：完整保留 100% 小說正文與順序，切換章節時會從 **7 套視覺模板**（進度報告、根因狀態表+程式碼補丁、程式邏輯導讀、規格路徑表、Git Diff+引用回覆、Tool 執行軌跡、狀態轉換矩陣）隨機抽選不重複，並搭配思考呼吸燈與橘色游標**逐段串流顯示**（支援標準／快速／慢速／關閉與「立即顯示全文」）。
+- **左側目錄偽裝 + 多組隨機老闆鍵（`F12` / `Esc` / 頂部 `</>` 鈕）**：支援一鍵將左側章節目錄偽裝成專案對話清單（Hover 才顯示真實章節名），`F12` 每次也會從多組技術除錯對話隨機挑選並搭配右側 `Environment / Connectors / Changes` 面板。
 
 ---
 
@@ -40,6 +41,7 @@
 | **筆趣閣系 (`Biquge`)** | 關鍵字搜尋 / 目錄 / 分頁縫合 | 自動略過頂部重複的「最新章節」區塊，並自動合併 `_2.html` 分頁章節 |
 | **飄天文學 (`piaotia.com`)** | 關鍵字搜尋 / GBK 解碼 / 目錄轉跳 | 自動處理 `GBK` / `GB18030` 編碼與 `/bookinfo/` 目錄轉跳 |
 | **通用網址解析 (`Generic`)** | 任意網站保底解析 | 以啟發式評分演算法定位正文區塊並識別「上一章／下一章」連結 |
+| **本地檔案匯入 (`Local TXT / EPUB`)** | 自動切章與繁簡轉換 | 支援 UTF-8 / GB18030 / Big5 `.txt` 與標準 `.epub` 直接匯入書架並離線快取 |
 
 ### 多層次去廣告與中文處理
 - **DOM 層過濾**：移除 `script`、`style`、`iframe`、`display:none`／`font-size:0`／`aria-hidden` 隱藏節點，以及 `data-ad`、`gadBlock`、`adBlock`、`clickforceads`、`bottem` 等廣告與導覽容器。
@@ -128,7 +130,11 @@ uv run moyu-reader-app "https://www.novel543.com/0205713425/"
 | `下一章` / `繼續` / `/next` / `n` | 前往下一章 |
 | `上一章` / `前一章` / `/prev` / `p` | 返回上一章 |
 | `第200章` / `跳到150` / `ch 12` | 跳轉至指定章節 |
-| `報告模式` / `輕度偽裝` / `純淨模式` / `/style` | 切換 Claude 報告風（含假表格）／輕度風／純淨小說排版 |
+| `報告模式` / `輕度偽裝` / `純淨模式` / `/style` | 切換 7 套隨機偽裝模板（報告風）／輕度風／純淨小說排版 |
+| `開啟串流` / `快速串流` / `慢速串流` / `關閉串流` / `/stream` | 切換切章模擬 Claude 逐字串流輸出速度或關閉動畫 |
+| `/toc-disguise`（或目錄右上 `🕶` 鈕） | 開關左側章節目錄與書名的工作對話偽裝 |
+| `/prefetch`（或目錄右上 `⬇30` 鈕） | 背景預載接下來 30 章進本地快取（可隨時取消） |
+| `/import` / `/updates` | 匯入本地 `.txt`/`.epub` 小說，或檢查全部書架更新 |
 | `繁體` / `簡體` / `原文` / `/zh` | 切換 OpenCC 繁簡轉換 |
 | `重抓` / `更新目錄` | 重新抓取本章節／同步最新目錄 |
 | `目錄` / `書架` / `設定` | 切換左側對應功能面板 |
@@ -165,7 +171,10 @@ uv run moyu-reader-app "https://www.novel543.com/0205713425/"
 | `boss_title` / `boss_diff_add` | 老闆鍵模式頂部標題與右側 `Changes` 新增行數顯示 |
 | `headings` / `tickets` / `chips` / `lead_prefixes` / `outros` | Claude 報告風排版隨機穿插的小標、工單代號、狀態標籤、開頭導語與結尾追問 |
 | `tables` | 報告風內嵌 Markdown 假表格陣列（每項含 `headers` 與 `rows`） |
-| `boss_view` | 老闆鍵完整除錯對話結構（支援 `bullets`、`lead_paragraphs`、`sections`、`prompt`、`user_reply`、`pills`、`followup_paragraphs`，內文支援 `**粗體**` 與 `` `行內程式碼` ``） |
+| `template_packs` | 覆寫其餘 6 套隨機模板（`root-cause`、`code-walkthrough`、`spec-table`、`review-diff`、`tool-trace`、`status-matrix`）的假程式碼／Diff／表格／日誌內容 |
+| `prompts` | 自訂換章時提問氣泡改寫的工作語句陣列 |
+| `toc_groups` | 自訂左側目錄偽裝時的專案分組與假對話標題陣列（每項含 `group` 與 `items`） |
+| `boss_view` / `boss_views` | 老闆鍵除錯對話結構（可設定陣列讓每次 `F12` 隨機切換，支援 `**粗體**` 與 `` `行內程式碼` ``） |
 
 完整泛用設定範本（可依需求只填想覆寫的欄位）：
 
@@ -236,6 +245,7 @@ MoYuReader/
 │   ├── cli.py                  # CLI 進入點 (moyu-reader / novel-reader)
 │   ├── cleaner.py              # DOM + 正則廣告剔除引擎
 │   ├── formatter.py            # wcwidth 中文折行與 OpenCC 繁簡轉換
+│   ├── importer.py             # 本地 .txt / .epub 自動切章匯入器
 │   ├── models.py               # 資料模型與 ReaderSettings 驗證
 │   ├── storage.py              # SQLite 書架／快取與 JSON 設定持久化
 │   ├── demo.py                 # 內建 3 章離線示範小說

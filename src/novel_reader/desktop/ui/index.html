@@ -113,17 +113,31 @@
           <section class="side-section" id="panel-toc">
             <div class="side-section-header">
               <span class="side-label" id="toc-book-label">章節目錄</span>
-              <button class="mini-btn" id="btn-toc-refresh" title="更新目錄">↻</button>
+              <div class="side-header-actions">
+                <button class="mini-btn" id="btn-toc-disguise" type="button" title="偽裝左側章節目錄為工作對話">🕶</button>
+                <button class="mini-btn" id="btn-toc-prefetch" type="button" title="背景預載接下來 30 章">⬇30</button>
+                <button class="mini-btn" id="btn-toc-refresh" type="button" title="更新目錄">↻</button>
+              </div>
             </div>
-            <input class="side-input" id="toc-filter" type="text" placeholder="過濾章節標題..." />
+            <div class="prefetch-bar hidden" id="prefetch-bar">
+              <span id="prefetch-text">預載中...</span>
+              <button class="mini-btn" id="btn-prefetch-cancel" type="button" title="停止預載">✕</button>
+            </div>
+            <div class="toc-filter-row">
+              <input class="side-input" id="toc-filter" type="text" placeholder="過濾章節標題..." />
+              <button class="mini-btn" id="btn-toc-search-mode" type="button" title="切換：過濾標題 / 搜尋已快取內文">標題</button>
+            </div>
             <div class="side-scroll-list" id="toc-list"></div>
           </section>
 
           <!-- Panel 2: Bookshelf -->
           <section class="side-section hidden" id="panel-bookshelf">
             <div class="side-section-header">
-              <span class="side-label">已收藏小說</span>
-              <span class="side-count" id="bookshelf-count">0</span>
+              <span class="side-label">已收藏小說 <span class="side-count" id="bookshelf-count">0</span></span>
+              <div class="side-header-actions">
+                <button class="mini-btn" id="btn-import-local" type="button" title="匯入本地 TXT / EPUB 小說">匯入</button>
+                <button class="mini-btn" id="btn-check-updates" type="button" title="檢查全部書架是否有新章節">追更</button>
+              </div>
             </div>
             <div class="side-scroll-list" id="bookshelf-list"></div>
           </section>
@@ -180,6 +194,22 @@
                   <option value="fast">Claude 串流輸出（快速）</option>
                   <option value="slow">Claude 串流輸出（慢速沉浸）</option>
                   <option value="off">一次全部顯示（關閉動畫）</option>
+                </select>
+              </div>
+
+              <div class="setting-group">
+                <label class="setting-label">左側目錄工作對話偽裝</label>
+                <select class="side-select" id="set-toc-disguise">
+                  <option value="false">關閉（顯示真實書名與章節標題）</option>
+                  <option value="true">開啟（左側目錄與標題改顯示工作專案）</option>
+                </select>
+              </div>
+
+              <div class="setting-group">
+                <label class="setting-label">提問氣泡偽裝改寫</label>
+                <select class="side-select" id="set-disguise-prompt">
+                  <option value="true">開啟（換章自動改寫為工作提問語句）</option>
+                  <option value="false">關閉（顯示原始輸入指令）</option>
                 </select>
               </div>
 
