@@ -22,6 +22,9 @@
     <header class="topbar">
       <!-- Zone 1: Aligned to 268px Left Sidebar width -->
       <div class="topbar-sidebar-zone" id="topbar-sidebar-zone">
+        <button class="icon-btn" id="btn-side-hamburger" type="button" title="展開工具選單">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+        </button>
         <button class="icon-btn" id="btn-toggle-sidebar" title="收合/展開左側欄">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/></svg>
         </button>
@@ -85,25 +88,40 @@
       <!-- Left Sidebar: ALL READER FUNCTIONS HERE -->
       <aside class="sidebar" id="left-sidebar">
         <nav class="side-nav" aria-label="功能選單">
-          <button class="side-nav-item active" data-panel="toc" type="button">
-            <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
-            <span>章節目錄</span>
+          <button class="side-nav-item" data-panel="search" type="button" title="搜尋書名或開啟小說網址">
+            <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span>New</span>
           </button>
-          <button class="side-nav-item" data-panel="bookshelf" type="button">
-            <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-            <span>我的書架</span>
+          <button class="side-nav-item" id="btn-nav-search" type="button" title="過濾章節標題或搜尋已快取內文">
+            <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7.5"/><line x1="20.5" y1="20.5" x2="16.4" y2="16.4"/></svg>
+            <span>Search</span>
           </button>
-          <button class="side-nav-item" data-panel="search" type="button">
-            <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            <span>搜尋 / 開啟網址</span>
+          <button class="side-nav-item" data-panel="bookshelf" type="button" title="我的書架、匯入 TXT/EPUB 與追更">
+            <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8z"/><path d="M7.5 7.5V6a1.5 1.5 0 0 1 1.5-1.5h6A1.5 1.5 0 0 1 16.5 6v1.5"/></svg>
+            <span>Projects</span>
+            <span class="nav-beta-pill">Beta</span>
           </button>
-          <button class="side-nav-item" data-panel="settings" type="button">
-            <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09c-.658.003-1.25.396-1.51 1z"/></svg>
-            <span>排版與設定</span>
+          <button class="side-nav-item active" data-panel="toc" type="button" title="章節目錄">
+            <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="10" height="14" rx="2"/><path d="M14 8h4a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-6a2 2 0 0 1-2-2v-1"/></svg>
+            <span>Artifacts</span>
           </button>
-          <div class="side-quick-row">
-            <button class="side-chip" id="btn-side-demo" type="button">離線示範</button>
-            <button class="side-chip" id="btn-side-boss" type="button">老闆鍵 (F12)</button>
+          <button class="side-nav-item" id="btn-side-boss" type="button" title="一鍵老闆鍵 (F12)">
+            <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10.3 20a2 2 0 0 0 3.4 0"/></svg>
+            <span>On-call</span>
+          </button>
+          <button class="side-nav-item" data-panel="settings" type="button" title="排版、串流、偽裝與去廣告設定">
+            <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 7l3-3"/><path d="M18 11l3-3"/><path d="M9.5 11.5l3 3a4.2 4.2 0 0 1-6 6l-1.5-1.5a4.2 4.2 0 0 1 6-6z"/><path d="M6.5 17.5L3 21"/></svg>
+            <span>Plugins</span>
+          </button>
+          <button class="side-nav-item" id="btn-nav-more" type="button" title="更多閱讀工具（示範、目錄偽裝、預載、更新目錄）">
+            <svg class="nav-svg" viewBox="0 0 24 24" fill="currentColor"><circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/></svg>
+            <span>More</span>
+          </button>
+          <div class="side-more-drawer hidden" id="side-more-drawer">
+            <button class="drawer-action-btn" id="btn-side-demo" type="button">離線示範</button>
+            <button class="drawer-action-btn" id="btn-toc-disguise" type="button" title="偽裝左側章節目錄為工作對話">🕶 目錄偽裝</button>
+            <button class="drawer-action-btn" id="btn-toc-prefetch" type="button" title="背景預載接下來 30 章">⬇ 預載 30 章</button>
+            <button class="drawer-action-btn" id="btn-toc-refresh" type="button" title="更新目錄">↻ 更新目錄</button>
           </div>
         </nav>
 
@@ -111,22 +129,22 @@
         <div class="side-panel-body">
           <!-- Panel 1: TOC -->
           <section class="side-section" id="panel-toc">
-            <div class="side-section-header">
-              <span class="side-label" id="toc-book-label">章節目錄</span>
-              <div class="side-header-actions">
-                <button class="mini-btn" id="btn-toc-disguise" type="button" title="偽裝左側章節目錄為工作對話">🕶</button>
-                <button class="mini-btn" id="btn-toc-prefetch" type="button" title="背景預載接下來 30 章">⬇30</button>
-                <button class="mini-btn" id="btn-toc-refresh" type="button" title="更新目錄">↻</button>
-              </div>
-            </div>
             <div class="prefetch-bar hidden" id="prefetch-bar">
               <span id="prefetch-text">預載中...</span>
               <button class="mini-btn" id="btn-prefetch-cancel" type="button" title="停止預載">✕</button>
             </div>
-            <div class="toc-filter-row">
+            <div class="toc-filter-row hidden" id="toc-filter-row">
               <input class="side-input" id="toc-filter" type="text" placeholder="過濾章節標題..." />
               <button class="mini-btn" id="btn-toc-search-mode" type="button" title="切換：過濾標題 / 搜尋已快取內文">標題</button>
             </div>
+            <div class="toc-pinned-section hidden" id="toc-pinned-section">
+              <div class="toc-group-label">Pinned ⌄</div>
+              <div class="toc-pinned-item" id="toc-pinned-item">
+                <svg class="pinned-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h8a3 3 0 0 1 0 6H8a3 3 0 0 0 0 6h8"/></svg>
+                <span id="toc-pinned-text">Ask Workspace</span>
+              </div>
+            </div>
+            <div class="toc-section-label" id="toc-book-label">Recents ⌄</div>
             <div class="side-scroll-list" id="toc-list"></div>
           </section>
 
@@ -288,13 +306,16 @@
         </div>
 
         <!-- Bottom Left Account Bar -->
-        <div class="sidebar-footer">
-          <div class="avatar-circle" id="profile-avatar">DU</div>
+        <div class="sidebar-footer" id="sidebar-footer">
+          <div class="avatar-circle" id="profile-avatar">D</div>
           <div class="profile-meta">
-            <div class="profile-name"><span id="profile-name-text">Dev User</span> <span class="profile-org" id="profile-org-text">- Local Workspace</span></div>
-            <div class="profile-sub" id="sidebar-progress">準備就緒</div>
+            <div class="profile-name"><span id="profile-name-text">Dev User</span> <span class="profile-org" id="profile-org-text">· Local Workspace</span></div>
+            <div class="sr-only" id="sidebar-progress">準備就緒</div>
           </div>
           <span class="chevron-muted">⌄</span>
+          <button class="footer-device-btn" id="btn-footer-device" type="button" title="快速切換左側目錄偽裝">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="14" height="11" rx="2"/><line x1="7" y1="19" x2="13" y2="19"/><line x1="10" y1="15" x2="10" y2="19"/><rect x="15.5" y="10" width="5.5" height="9" rx="1.2"/></svg>
+          </button>
         </div>
       </aside>
 

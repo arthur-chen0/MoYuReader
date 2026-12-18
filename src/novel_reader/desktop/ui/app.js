@@ -212,13 +212,15 @@
 
   function switchLeftPanel(name) {
     state.activePanel = name;
-    document.querySelectorAll(".side-nav-item").forEach((btn) => {
+    document.querySelectorAll(".side-nav-item[data-panel]").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.panel === name);
     });
     ["toc", "bookshelf", "search", "settings"].forEach((p) => {
       const sec = el(`panel-${p}`);
       if (sec) sec.classList.toggle("hidden", p !== name);
     });
+    const drawer = el("side-more-drawer");
+    if (drawer) drawer.classList.add("hidden");
     if (name === "search") {
       setTimeout(() => el("side-search-input").focus(), 40);
     }
@@ -292,6 +294,9 @@
     }
     if (el("btn-toc-disguise")) {
       el("btn-toc-disguise").classList.toggle("active", Boolean(s.toc_disguise));
+    }
+    if (el("btn-footer-device")) {
+      el("btn-footer-device").classList.toggle("active", Boolean(s.toc_disguise));
     }
     el("set-indent").value = String(s.desktop_indent ?? 0);
     el("set-spacing").value = String(s.paragraph_spacing ?? 1);
@@ -788,9 +793,11 @@
     el("btn-next-top").disabled = !hasNext;
     el("btn-next-bottom").textContent = hasNext ? "繼續閱讀下一章 ›" : "已達最新章節";
 
-    el("sidebar-progress").textContent = disguiseChrome
+    const progText = disguiseChrome
       ? (total > 0 ? `${p.branch_name || "main"} (${idx + 1}/${total})` : "Ready")
       : (total > 0 ? `${bookTitle} (${idx + 1}/${total})` : bookTitle);
+    el("sidebar-progress").textContent = progText;
+    if (el("sidebar-footer")) el("sidebar-footer").title = progText;
 
     el("insp-cache-badge").textContent = ch.cached ? "Cached" : "Fresh";
     el("insp-progress").textContent = total > 0 ? `${idx + 1}/${total}` : "";
@@ -978,6 +985,7 @@
     if (p.avatar && el("profile-avatar")) el("profile-avatar").textContent = p.avatar;
     if (p.user_name && el("profile-name-text")) el("profile-name-text").textContent = p.user_name;
     if (p.org_name && el("profile-org-text")) el("profile-org-text").textContent = p.org_name;
+    if (p.pinned_label && el("toc-pinned-text")) el("toc-pinned-text").textContent = p.pinned_label;
 
     if (p.repo_name) {
       if (el("insp-folder-name")) el("insp-folder-name").textContent = p.repo_name;
@@ -1893,18 +1901,29 @@
     const activeIdx = state.chapter ? state.chapter.index : -1;
     const disguiseToc = Boolean(state.settings.toc_disguise) || state.bossMode;
     const labelEl = el("toc-book-label");
+    const pinnedEl = el("toc-pinned-section");
 
-    if (state.activeBook) {
+    if (pinnedEl) {
+      pinnedEl.classList.toggle("hidden", !(disguiseToc && !state.bossMode));
+    }
+
+    if (state.bossMode) {
+      labelEl.classList.add("hidden");
+      labelEl.textContent = "";
+      labelEl.title = "";
+    } else if (state.activeBook) {
       const realBook = state.activeBook.display_title || state.activeBook.title;
+      labelEl.classList.remove("hidden");
       if (disguiseToc) {
-        labelEl.textContent = `${state.disguise.repo_name || "core-api-service"} (${state.chapters.length})`;
+        labelEl.textContent = "Recents ⌄";
         labelEl.title = realBook;
       } else {
-        labelEl.textContent = `${realBook} (${state.chapters.length})`;
+        labelEl.textContent = `${realBook} (${state.chapters.length}) ⌄`;
         labelEl.title = realBook;
       }
     } else {
-      labelEl.textContent = "章節目錄";
+      labelEl.classList.remove("hidden");
+      labelEl.textContent = disguiseToc ? "Recents ⌄" : "章節目錄 ⌄";
       labelEl.title = "";
     }
 
@@ -1933,7 +1952,7 @@
       ) {
         continue;
       }
-      if (fake && fake.group !== lastGroup) {
+      if (fake && state.bossMode && fake.group !== lastGroup) {
         lastGroup = fake.group;
         const grpEl = document.createElement("div");
         grpEl.className = "toc-group-label";
@@ -1943,7 +1962,14 @@
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "toc-item" + (ch.index === activeIdx ? " active" : "");
-      btn.textContent = displayLabel;
+      const labelSpan = document.createElement("span");
+      labelSpan.className = "toc-item-label";
+      labelSpan.textContent = displayLabel;
+      const dotsSpan = document.createElement("span");
+      dotsSpan.className = "toc-item-dots";
+      dotsSpan.textContent = "•••";
+      btn.appendChild(labelSpan);
+      btn.appendChild(dotsSpan);
       btn.title = ch.title;
       btn.addEventListener("click", () => {
         state.lastUserPrompt = pickWorkPrompt("");
@@ -2540,8 +2566,40 @@
   }
 
   function bindEvents() {
-    document.querySelectorAll(".side-nav-item").forEach((btn) => {
+    document.querySelectorAll(".side-nav-item[data-panel]").forEach((btn) => {
       btn.addEventListener("click", () => switchLeftPanel(btn.dataset.panel));
+    });
+
+    el("btn-side-hamburger").addEventListener("click", () => {
+      const sb = el("left-sidebar");
+      if (sb.classList.contains("hidden")) {
+        sb.classList.remove("hidden");
+        el("resizer-left").classList.remove("hidden");
+        el("topbar-sidebar-zone").classList.remove("compact");
+      }
+      const drawer = el("side-more-drawer");
+      if (drawer) drawer.classList.toggle("hidden");
+    });
+
+    el("btn-nav-search").addEventListener("click", () => {
+      switchLeftPanel("toc");
+      const filterRow = el("toc-filter-row");
+      if (filterRow) {
+        const willShow = filterRow.classList.contains("hidden");
+        filterRow.classList.toggle("hidden", !willShow);
+        if (willShow) {
+          setTimeout(() => el("toc-filter").focus(), 40);
+        }
+      }
+    });
+
+    el("btn-nav-more").addEventListener("click", () => {
+      const drawer = el("side-more-drawer");
+      if (drawer) drawer.classList.toggle("hidden");
+    });
+
+    el("btn-footer-device").addEventListener("click", () => {
+      el("btn-toc-disguise").click();
     });
 
     el("btn-toggle-sidebar").addEventListener("click", () => {

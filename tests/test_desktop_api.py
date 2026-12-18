@@ -45,6 +45,11 @@ def test_desktop_ui_assets_exist_and_parse():
     assert soup.select_one("#btn-toc-disguise") is not None
     assert soup.select_one("#btn-toc-prefetch") is not None
     assert soup.select_one("#btn-toc-search-mode") is not None
+    assert soup.select_one("#btn-side-hamburger") is not None
+    assert soup.select_one("#btn-nav-search") is not None
+    assert soup.select_one("#btn-nav-more") is not None
+    assert soup.select_one("#side-more-drawer") is not None
+    assert soup.select_one("#btn-footer-device") is not None
     assert soup.select_one("#btn-import-local") is not None
     assert soup.select_one("#btn-check-updates") is not None
     assert soup.select_one("#set-seamless-next") is not None
