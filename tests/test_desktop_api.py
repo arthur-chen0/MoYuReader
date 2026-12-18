@@ -55,6 +55,8 @@ def test_desktop_ui_assets_exist_and_parse():
     assert edges == {"n", "s", "e", "w", "ne", "nw", "se", "sw"}
     assert soup.select_one("#chat-echo-row") is not None
     assert soup.select_one("#chat-echo-text") is not None
+    assert soup.select_one("#chat-history-turns") is not None
+    assert soup.select_one("#active-chapter-turn") is not None
     assert soup.select_one("#profile-avatar") is not None
     assert soup.select_one("#profile-name-text") is not None
     assert soup.select_one("#profile-org-text") is not None
@@ -71,6 +73,9 @@ def test_desktop_ui_assets_exist_and_parse():
     assert ".claude-file-link" in css_text
     assert ".claude-ol" in css_text
     assert ".seamless-hint" in css_text
+    assert ".composer-box.sim-typing" in css_text
+    assert ".composer-ico-btn.sim-sending" in css_text
+    assert ".history-turn" in css_text
 
     js_text = js_file.read_text(encoding="utf-8")
     assert "下一章" in js_text
@@ -90,6 +95,10 @@ def test_desktop_ui_assets_exist_and_parse():
     assert "pickWorkPrompt" in js_text
     assert "isAtReaderBottom" in js_text
     assert "seamless_next" in js_text
+    assert "triggerSeamlessNextWithSimulatedChat" in js_text
+    assert "cancelSeamlessTyping" in js_text
+    assert "archiveCurrentTurnToHistory" in js_text
+    assert "clearChatHistoryTurns" in js_text
 
     inspector = soup.select_one("#right-inspector")
     assert inspector is not None

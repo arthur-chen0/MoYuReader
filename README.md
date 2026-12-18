@@ -22,7 +22,7 @@
 ![MoYuReader 老闆鍵與左側目錄偽裝](docs/assets/desktop-boss.png)
 
 ### 終端機 TUI 版 — 靠左自適應滿版與去廣告排版
-![MoYuReader 終端機 TUI 版](docs/assets/tui-demo.svg)
+![MoYuReader 終端機 TUI 版](docs/assets/tui-demo.png)
 
 ---
 

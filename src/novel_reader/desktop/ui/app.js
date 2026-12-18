@@ -41,6 +41,9 @@
     seamlessPrimedAt: 0,
     seamlessPrimeTimer: null,
     seamlessCooldownUntil: 0,
+    seamlessTyping: false,
+    seamlessTypeRunId: 0,
+    seamlessTypeTimer: null,
     lastUserPrompt: "",
     lastWorkPromptIdx: -1,
     lastBossViewIdx: -1,
@@ -264,8 +267,12 @@
       }
     });
 
-    const bodyEl = el("chapter-body");
-    applyBodyParagraphMetrics(bodyEl);
+    const readingView = el("reading-view");
+    if (readingView) {
+      readingView.querySelectorAll(".chapter-body").forEach(applyBodyParagraphMetrics);
+    } else {
+      applyBodyParagraphMetrics(el("chapter-body"));
+    }
 
     const fontSize = s.font_size || 15;
     el("set-font-size").value = fontSize;
@@ -656,8 +663,80 @@
     hint.classList.toggle("hidden", !show);
   }
 
+  function cancelSeamlessTyping(clearInput = true) {
+    state.seamlessTypeRunId += 1;
+    if (state.seamlessTypeTimer !== null) {
+      clearTimeout(state.seamlessTypeTimer);
+      state.seamlessTypeTimer = null;
+    }
+    state.seamlessTyping = false;
+    const box = document.querySelector(".composer-box");
+    if (box) box.classList.remove("sim-typing");
+    const sendBtn = el("btn-composer-send");
+    if (sendBtn) sendBtn.classList.remove("sim-sending");
+    const inp = el("composer-input");
+    if (clearInput && inp) inp.value = "";
+  }
+
+  function triggerSeamlessNextWithSimulatedChat() {
+    if (
+      state.seamlessTyping ||
+      state.bossMode ||
+      state.stream.active ||
+      !hasNextChapterAvailable()
+    ) {
+      return;
+    }
+    resetSeamlessPrime();
+    const promptText = pickWorkPrompt("下一章") || "繼續下一章";
+    const inp = el("composer-input");
+    const box = document.querySelector(".composer-box");
+    const sendBtn = el("btn-composer-send");
+    const hint = el("seamless-hint");
+
+    state.seamlessTyping = true;
+    const runId = ++state.seamlessTypeRunId;
+
+    if (box) box.classList.add("sim-typing");
+    if (hint) {
+      hint.classList.remove("hidden");
+      hint.classList.add("primed");
+      hint.textContent = "模擬輸入對話中…";
+    }
+    if (inp) inp.value = "";
+
+    let pos = 0;
+    const typeNext = () => {
+      if (state.seamlessTypeRunId !== runId) return;
+      pos += 1;
+      if (inp) inp.value = promptText.slice(0, pos);
+      if (pos < promptText.length) {
+        const delay = 28 + Math.floor(Math.random() * 24);
+        state.seamlessTypeTimer = setTimeout(typeNext, delay);
+        return;
+      }
+      state.seamlessTypeTimer = setTimeout(() => {
+        if (state.seamlessTypeRunId !== runId) return;
+        if (sendBtn) sendBtn.classList.add("sim-sending");
+        state.seamlessTypeTimer = setTimeout(() => {
+          if (state.seamlessTypeRunId !== runId) return;
+          state.seamlessTypeTimer = null;
+          state.seamlessTyping = false;
+          if (inp) inp.value = "";
+          if (box) box.classList.remove("sim-typing");
+          if (sendBtn) sendBtn.classList.remove("sim-sending");
+          state.seamlessCooldownUntil = Date.now() + 900;
+          goNextChapter(true, promptText);
+        }, 140);
+      }, 130);
+    };
+
+    typeNext();
+  }
+
   function renderChapter(options = {}) {
     cancelActiveStream(false);
+    cancelSeamlessTyping(true);
     resetSeamlessPrime();
 
     const ch = state.chapter;
@@ -1970,8 +2049,41 @@
     }
   }
 
+  function clearChatHistoryTurns() {
+    const hist = el("chat-history-turns");
+    if (hist) hist.innerHTML = "";
+  }
+
+  function archiveCurrentTurnToHistory() {
+    if (!state.chapter) return;
+    cancelActiveStream(true);
+    const activeTurn = el("active-chapter-turn");
+    const hist = el("chat-history-turns");
+    if (!activeTurn || !hist) return;
+
+    const clone = activeTurn.cloneNode(true);
+    clone.className = "history-turn";
+    clone.removeAttribute("id");
+    clone.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
+    clone
+      .querySelectorAll(".stream-dot, .stream-skip-btn, .claude-stream-cursor")
+      .forEach((n) => n.remove());
+    hist.appendChild(clone);
+
+    while (hist.children.length > 8) {
+      hist.removeChild(hist.firstElementChild);
+    }
+  }
+
   function applyStatePayload(res, scrollOverride = null, options = {}) {
     if (!res) return;
+    const isAppend = Boolean(options.append);
+    if (isAppend && res.chapter) {
+      archiveCurrentTurnToHistory();
+    } else if (!options.preserveHistory) {
+      clearChatHistoryTurns();
+    }
+
     if (res.books) state.books = res.books;
     if (res.settings) state.settings = res.settings;
     if (res.active_book !== undefined) state.activeBook = res.active_book;
@@ -1985,7 +2097,11 @@
     renderBookshelf();
 
     const scrollEl = el("reader-scroll");
-    if (scrollOverride !== null) {
+    if (isAppend) {
+      const turnEl = el("active-chapter-turn");
+      const targetTop = turnEl ? Math.max(0, turnEl.offsetTop - 16) : scrollEl.scrollHeight;
+      scrollEl.scrollTo({ top: targetTop, behavior: "smooth" });
+    } else if (scrollOverride !== null) {
       scrollEl.scrollTop = scrollOverride;
     } else if (state.activeBook && state.activeBook.scroll_y) {
       scrollEl.scrollTop = state.activeBook.scroll_y;
@@ -2003,7 +2119,7 @@
     applyStatePayload(res);
   }
 
-  async function loadChapterIndex(index, forceRefresh = false) {
+  async function loadChapterIndex(index, forceRefresh = false, options = {}) {
     if (!state.activeBook) return;
     showToast(forceRefresh ? "正在重新抓取章節..." : "載入章節中...", 1500);
     const res = await apiCall("load_chapter", state.activeBook.book_id, index, forceRefresh);
@@ -2011,21 +2127,26 @@
       showToast(res ? res.error : "載入失敗", 4000);
       return;
     }
-    applyStatePayload(res, 0, { stream: true });
+    const isAppend = Boolean(options.append);
+    applyStatePayload(res, isAppend ? null : 0, { stream: true, append: isAppend });
   }
 
-  async function goNextChapter(keepPrompt = false) {
-    state.lastUserPrompt = pickWorkPrompt(keepPrompt === true ? state.lastUserPrompt : "");
+  async function goNextChapter(keepPrompt = false, exactPrompt = null) {
+    if (typeof exactPrompt === "string") {
+      state.lastUserPrompt = exactPrompt;
+    } else {
+      state.lastUserPrompt = pickWorkPrompt(keepPrompt === true ? state.lastUserPrompt : "");
+    }
     if (!state.chapter) return;
     if (state.chapters.length > 0) {
       if (state.chapter.index + 1 >= state.chapters.length) {
         showToast("已經是最後一章");
         return;
       }
-      await loadChapterIndex(state.chapter.index + 1);
+      await loadChapterIndex(state.chapter.index + 1, false, { append: true });
     } else if (state.chapter.next_url) {
       const res = await apiCall("load_chapter_url", state.chapter.next_url, false);
-      if (res && res.ok) applyStatePayload(res, 0, { stream: true });
+      if (res && res.ok) applyStatePayload(res, null, { stream: true, append: true });
       else if (res) showToast(res.error, 4000);
     }
   }
@@ -2129,6 +2250,7 @@
   function setBossMode(enabled) {
     state.bossMode = Boolean(enabled);
     if (state.bossMode) {
+      cancelSeamlessTyping(true);
       cancelActiveStream(true);
     }
     el("reading-view").classList.toggle("hidden", state.bossMode);
@@ -2158,7 +2280,29 @@
       renderToc();
     } else {
       el("composer-input").placeholder = "輸入「下一章」、「第N章」、貼上網址或 / 指令...";
-      renderChapter();
+      const ch = state.chapter;
+      const book = state.activeBook;
+      const total = state.chapters.length;
+      if (ch) {
+        const idx = ch.index ?? 0;
+        const bookTitle = book ? (book.display_title || book.title) : "單章閱讀";
+        const disguiseChrome = Boolean(state.settings.toc_disguise);
+        const p = state.disguise || {};
+        if (disguiseChrome) {
+          el("topbar-title").textContent = p.boss_title || "模組與版本確認";
+          el("meta-book-text").textContent = p.repo_name || "core-api-service";
+          el("meta-source-text").textContent = "Local";
+          el("meta-branch-text").textContent = p.branch_name || "main";
+        } else {
+          el("topbar-title").textContent = `${ch.title} — ${bookTitle}`;
+          el("meta-book-text").textContent = bookTitle;
+          el("meta-source-text").textContent = book ? book.source : "Local";
+          el("meta-branch-text").textContent = total > 0 ? `Ch ${idx + 1}/${total}` : "單章";
+        }
+        const charCount = ch.paragraphs.join("").length;
+        el("insp-diff-add").textContent = `+${charCount.toLocaleString()}`;
+        updateSeamlessHintVisibility();
+      }
       renderToc();
     }
   }
@@ -2170,7 +2314,7 @@
       if (rerenderChapter && state.activeBook && state.chapter) {
         const chRes = await apiCall("load_chapter", state.activeBook.book_id, state.chapter.index, false);
         if (chRes && chRes.ok) {
-          applyStatePayload(chRes, el("reader-scroll").scrollTop);
+          applyStatePayload(chRes, el("reader-scroll").scrollTop, { preserveHistory: true });
           return;
         }
       }
@@ -2381,12 +2525,16 @@
       if (showMsg) showToast("目前尚未載入章節");
       return;
     }
+    const activeTurn = el("active-chapter-turn");
+    const relScroll = activeTurn
+      ? Math.max(0, el("reader-scroll").scrollTop - activeTurn.offsetTop)
+      : el("reader-scroll").scrollTop;
     await apiCall(
       "save_scroll",
       state.activeBook.book_id,
       state.chapter.index,
       state.chapter.raw_title || state.chapter.title,
-      el("reader-scroll").scrollTop
+      relScroll
     );
     if (showMsg) showToast("已儲存目前閱讀進度");
   }
@@ -2696,8 +2844,7 @@
     });
     el("seamless-hint").addEventListener("click", () => {
       if (hasNextChapterAvailable()) {
-        resetSeamlessPrime();
-        goNextChapter();
+        triggerSeamlessNextWithSimulatedChat();
       }
     });
     el("set-indent").addEventListener("change", (e) => {
@@ -2755,7 +2902,11 @@
     // Composer & quick buttons
     el("btn-composer-send").addEventListener("click", handleComposerSubmit);
     el("btn-composer-wave").addEventListener("click", goNextChapter);
+    el("composer-input").addEventListener("focus", () => {
+      if (state.seamlessTyping) cancelSeamlessTyping(false);
+    });
     el("composer-input").addEventListener("keydown", (e) => {
+      if (state.seamlessTyping) cancelSeamlessTyping(false);
       if (e.key === "Enter") handleComposerSubmit();
     });
     el("btn-composer-help").addEventListener("click", () => {
@@ -2810,6 +2961,7 @@
           e.deltaY <= 0 ||
           state.bossMode ||
           state.stream.active ||
+          state.seamlessTyping ||
           state.settings.seamless_next === false ||
           !hasNextChapterAvailable() ||
           Date.now() < state.seamlessCooldownUntil
@@ -2827,7 +2979,7 @@
           if (hint) {
             hint.classList.remove("hidden");
             hint.classList.add("primed");
-            hint.textContent = "再向下滾動一次立即續讀下一章 ›";
+            hint.textContent = "再向下滾動一次將自動輸入對話並續讀下一章 ›";
           }
           clearTimeout(state.seamlessPrimeTimer);
           state.seamlessPrimeTimer = setTimeout(resetSeamlessPrime, 1600);
@@ -2836,9 +2988,7 @@
         if (Date.now() - state.seamlessPrimedAt < 180) {
           return;
         }
-        resetSeamlessPrime();
-        state.seamlessCooldownUntil = Date.now() + 900;
-        goNextChapter();
+        triggerSeamlessNextWithSimulatedChat();
       },
       { passive: true }
     );
@@ -2857,6 +3007,7 @@
 
       if (e.key === " " && !state.bossMode) {
         e.preventDefault();
+        if (state.seamlessTyping) return;
         if (state.stream.active) {
           cancelActiveStream(true);
         } else if (
@@ -2864,9 +3015,7 @@
           hasNextChapterAvailable() &&
           isAtReaderBottom(24)
         ) {
-          resetSeamlessPrime();
-          state.seamlessCooldownUntil = Date.now() + 900;
-          goNextChapter();
+          triggerSeamlessNextWithSimulatedChat();
         } else {
           const scrollEl = el("reader-scroll");
           if (scrollEl) {

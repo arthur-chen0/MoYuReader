@@ -305,21 +305,25 @@
         <div class="canvas-scroll" id="reader-scroll">
           <!-- Reading View -->
           <article class="reading-container width-claude" id="reading-view">
-            <div class="chat-echo-row hidden" id="chat-echo-row">
-              <div class="user-bubble-static" id="chat-echo-text"></div>
-            </div>
+            <div class="chat-history-turns" id="chat-history-turns"></div>
 
-            <div class="disclosure-pill" id="chapter-meta-pill">
-              <span class="stream-dot hidden" id="stream-dot"></span>
-              <span id="chapter-meta-text">等待載入章節</span>
-              <span class="chevron-muted">›</span>
-              <button class="stream-skip-btn hidden" id="btn-stream-skip" type="button">立即顯示全文</button>
-            </div>
+            <div class="active-chapter-turn" id="active-chapter-turn">
+              <div class="chat-echo-row hidden" id="chat-echo-row">
+                <div class="user-bubble-static" id="chat-echo-text"></div>
+              </div>
 
-            <h1 class="chapter-heading" id="chapter-title">歡迎使用 MoYuReader</h1>
-            <div class="chapter-body" id="chapter-body">
-              <p>請從左側欄選擇「<strong>搜尋 / 開啟網址</strong>」、「<strong>我的書架</strong>」，或點擊「<strong>離線示範</strong>」開始閱讀。</p>
-              <p>您也可以直接在下方輸入框貼上 <code>https://www.novel543.com/...</code> 小說目錄或章節網址，程式會自動抓取、剔除廣告並以 Claude 介面排版呈現。</p>
+              <div class="disclosure-pill" id="chapter-meta-pill">
+                <span class="stream-dot hidden" id="stream-dot"></span>
+                <span id="chapter-meta-text">等待載入章節</span>
+                <span class="chevron-muted">›</span>
+                <button class="stream-skip-btn hidden" id="btn-stream-skip" type="button">立即顯示全文</button>
+              </div>
+
+              <h1 class="chapter-heading" id="chapter-title">歡迎使用 MoYuReader</h1>
+              <div class="chapter-body" id="chapter-body">
+                <p>請從左側欄選擇「<strong>搜尋 / 開啟網址</strong>」、「<strong>我的書架</strong>」，或點擊「<strong>離線示範</strong>」開始閱讀。</p>
+                <p>您也可以直接在下方輸入框貼上 <code>https://www.novel543.com/...</code> 小說目錄或章節網址，程式會自動抓取、剔除廣告並以 Claude 介面排版呈現。</p>
+              </div>
             </div>
 
             <div class="seamless-hint hidden" id="seamless-hint" title="點擊立即續讀下一章">已到底部 · 再向下滾動或按 Space 續讀下一章 ›</div>
