@@ -91,6 +91,7 @@ class BookshelfEntry:
 DESKTOP_WIDTHS: tuple[str, ...] = ("claude", "full", "wide", "medium")
 DESKTOP_FONTS: tuple[str, ...] = ("claude-sans", "claude-serif", "system")
 CLAUDE_STYLES: tuple[str, ...] = ("rich", "light", "plain")
+CLAUDE_STREAM_MODES: tuple[str, ...] = ("normal", "fast", "slow", "off")
 
 
 @dataclass
@@ -112,6 +113,7 @@ class ReaderSettings:
     desktop_indent: int = 0
     desktop_font: str = "claude-sans"
     claude_style: str = "rich"
+    claude_stream: str = "normal"
     left_sidebar_width: int = 268
     right_sidebar_width: int = 260
 
@@ -139,6 +141,8 @@ class ReaderSettings:
             self.desktop_font = "claude-sans"
         if self.claude_style not in CLAUDE_STYLES:
             self.claude_style = "rich"
+        if self.claude_stream not in CLAUDE_STREAM_MODES:
+            self.claude_stream = "normal"
         self.left_sidebar_width = max(180, min(480, int(self.left_sidebar_width)))
         self.right_sidebar_width = max(180, min(480, int(self.right_sidebar_width)))
 
@@ -167,6 +171,7 @@ class ReaderSettings:
             "desktop_indent": data.get("desktop_indent", 0),
             "desktop_font": data.get("desktop_font", "claude-sans"),
             "claude_style": data.get("claude_style", "rich"),
+            "claude_stream": data.get("claude_stream", "normal"),
             "left_sidebar_width": data.get("left_sidebar_width", 268),
             "right_sidebar_width": data.get("right_sidebar_width", 260),
         }

@@ -16,6 +16,8 @@ htmlcov/
 *.db
 *.sqlite3
 *.log
+disguise.json
+*.local.json
 
 # Machine-specific Windows shortcut
 *.lnk

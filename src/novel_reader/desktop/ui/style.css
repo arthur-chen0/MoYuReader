@@ -798,6 +798,78 @@ input[type="range"] {
   font-size: 0.94em;
 }
 
+/* ==================== Claude Streaming Output Animations ==================== */
+.stream-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #d97757;
+  display: inline-block;
+  flex-shrink: 0;
+  animation: streamPulse 1.1s ease-in-out infinite;
+}
+
+@keyframes streamPulse {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+.stream-skip-btn {
+  margin-left: 6px;
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 11px;
+  font-family: var(--font-sans);
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.stream-skip-btn:hover {
+  color: var(--text-main);
+  border-color: var(--border-strong);
+  background: var(--bg-surface);
+}
+
+.claude-stream-cursor {
+  display: inline-block;
+  width: 2px;
+  height: 1.05em;
+  background: #d97757;
+  margin-left: 2px;
+  vertical-align: -0.15em;
+  border-radius: 1px;
+  animation: cursorBlink 0.78s steps(2, start) infinite;
+}
+
+@keyframes cursorBlink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0.12; }
+}
+
+.stream-row-in {
+  animation: streamRowIn 0.14s ease-out both;
+}
+
+@keyframes streamRowIn {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .chapter-nav-footer {
   margin-top: 26px;
   padding-top: 14px;

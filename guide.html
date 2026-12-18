@@ -827,6 +827,7 @@ uv run moyu-reader-app --demo</pre>
             <li><code>library.db</code>：SQLite 書架進度、章節目錄與已清洗章節快取。</li>
             <li><code>settings.json</code>：儲存字級、行距、欄寬、配色、OpenCC 模式與左右側欄寬度。</li>
             <li><code>ad_rules.txt</code>：自訂正規表達式廣告過濾規則（可用環境變數 <code>NOVEL_READER_HOME</code> 指定路徑）。</li>
+            <li><code>disguise.json</code>：個人專屬本地偽裝設定（選用，位於專案外且不進 Git，可覆寫帳號、專案代號、假表格與老闆鍵內容）。</li>
           </ul>
         </div>
         <div class="cmd-card">
@@ -839,11 +840,55 @@ uv run moyu-reader-app --demo</pre>
 ^歡迎光臨.*小說網$</pre>
         </div>
       </div>
+
+      <div class="grid-2" style="margin-top: 16px;">
+        <div class="card">
+          <h3>個人化本地偽裝（<code>disguise.json</code>，不上傳 GitHub）</h3>
+          <ul>
+            <li><strong>存放位置：</strong><code>~/.novel-reader/disguise.json</code>（Windows 為 <code>C:\Users\&lt;你的帳號&gt;\.novel-reader\disguise.json</code>），位於 Git 倉庫外且已列入 <code>.gitignore</code>，推送 GitHub 時不會外洩。</li>
+            <li><strong>可覆寫項目：</strong>可只填寫需要的欄位，包含帳號（<code>avatar</code> / <code>user_name</code> / <code>org_name</code>）、右側環境與連線（<code>repo_name</code> / <code>repo_path</code> / <code>branch_name</code> / <code>connectors</code>）、報告風假資料（<code>headings</code> / <code>tickets</code> / <code>chips</code> / <code>tables</code>）及老闆鍵對話（<code>boss_title</code> / <code>boss_diff_add</code> / <code>boss_view</code>，內文支援 <code>**粗體**</code> 與 <code>`程式碼`</code>）。</li>
+            <li><strong>生效與備份：</strong>編輯後重開桌面版立即套用；未建立或格式錯誤會安全退回泛用預設值。換機時直接複製該檔即可。</li>
+          </ul>
+        </div>
+        <div class="cmd-card">
+          <div class="cmd-label">
+            <span>個人偽裝範本（~/.novel-reader/disguise.json）</span>
+            <button class="copy-btn" data-copy='{&#10;  "avatar": "ME",&#10;  "user_name": "My Name",&#10;  "org_name": "- My Team Workspace",&#10;  "repo_name": "my-service-repo",&#10;  "repo_path": "· ~/projects/my-service",&#10;  "branch_name": "main",&#10;  "boss_title": "版號與功能確認",&#10;  "boss_diff_add": "+1,284",&#10;  "connectors": ["Issue Tracker MCP", "CI Pipeline", "Metrics Hub"],&#10;  "tickets": ["PROJ-101", "API-204", "CORE-308"],&#10;  "tables": [&#10;    {&#10;      "headers": ["服務模組", "張數", "完成", "重點"],&#10;      "rows": [["Core Engine", "12", "4", "快取重構中"]]&#10;    }&#10;  ],&#10;  "boss_view": {&#10;    "bullets": ["檢查 `PROJ-101` 與 `sync_job.py` 狀態"],&#10;    "prompt": "需要幫忙補充留言嗎？ ›",&#10;    "user_reply": "我自己跟他說"&#10;  }&#10;}'>複製範本</button>
+          </div>
+          <pre>{
+  "avatar": "ME",
+  "user_name": "My Name",
+  "org_name": "- My Team Workspace",
+  "repo_name": "my-service-repo",
+  "repo_path": "· ~/projects/my-service",
+  "branch_name": "main",
+  "boss_title": "版號與功能確認",
+  "boss_diff_add": "+1,284",
+  "connectors": ["Issue Tracker MCP", "CI Pipeline", "Metrics Hub"],
+  "tickets": ["PROJ-101", "API-204", "CORE-308"],
+  "tables": [
+    {
+      "headers": ["服務模組", "張數", "完成", "重點"],
+      "rows": [["Core Engine", "12", "4", "快取重構中"]]
+    }
+  ],
+  "boss_view": {
+    "bullets": ["檢查 `PROJ-101` 與 `sync_job.py` 狀態"],
+    "prompt": "需要幫忙補充留言嗎？ ›",
+    "user_reply": "我自己跟他說"
+  }
+}</pre>
+        </div>
+      </div>
     </section>
 
     <!-- FAQ -->
     <section id="faq">
       <h2>7. 常見問題</h2>
+      <details>
+        <summary>如何自訂自己的公司／專案代號與工單偽裝，但不上傳到 GitHub？</summary>
+        <p>在專案目錄外的 <code>~/.novel-reader/disguise.json</code> 建立個人設定檔即可。桌面版啟動時會自動讀取並覆寫側邊欄名稱、假表格與老闆鍵內容；Git 倉庫本身僅保留泛用預設值，且 <code>.gitignore</code> 已排除 <code>disguise.json</code>，推送至 GitHub 時不會外洩任何私人資訊。</p>
+      </details>
       <details>
         <summary>如何把這個介紹頁發佈到 GitHub Pages？</summary>
         <p>將專案推送到 GitHub 後，進入倉庫的 <strong>Settings → Pages</strong>，將 Branch 設為 <code>main</code>、資料夾選擇 <code>/docs</code> 並儲存即可。<code>docs/index.html</code> 為純單檔靜態頁面，無需建置步驟即可直接上線。</p>
@@ -943,7 +988,7 @@ uv run moyu-reader-app --demo</pre>
         simClStyle === "boss" ? "版本同步與模組確認" : `${ch.title} — 星海漫遊記`;
       document.getElementById("sim-cl-foot-left").textContent =
         simClStyle === "boss" ? "📁 core-service · 💻 Local · ⑂ main" : `📁 星海漫遊記 · 💻 Local · ⑂ Ch ${simChIdx + 1}/3`;
-      document.getElementById("sim-cl-diff").textContent = simClStyle === "boss" ? "+108,824 -0" : ch.diff;
+      document.getElementById("sim-cl-diff").textContent = simClStyle === "boss" ? "+1,284 -0" : ch.diff;
 
       for (let i = 0; i < 3; i++) {
         document.getElementById(`sim-toc-${i}`).classList.toggle("active", i === simChIdx);
@@ -952,7 +997,7 @@ uv run moyu-reader-app --demo</pre>
       if (simClStyle === "boss") {
         body.innerHTML = `
           <ul class="cl-ul">
-            <li>檢查 <code>scheduler_core.c</code> 最近三次 commit，測試覆蓋率維持在 94%。</li>
+            <li>檢查 <code>src/workers/sync_job.py</code> 最近三次 commit，測試覆蓋率維持在 94%。</li>
             <li><code>APP-1042</code> 設定檔遷移腳本已完成本地驗證，待合併進 <code>main</code>。</li>
           </ul>
           <div class="claude-user-echo"><div class="claude-bubble">好，先幫我確認效能指標</div></div>

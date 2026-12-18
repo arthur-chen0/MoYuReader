@@ -31,6 +31,13 @@
     activePanel: "toc",
     scrollTimer: null,
     lastUserPrompt: "",
+    disguise: {},
+    stream: {
+      runId: 0,
+      timer: null,
+      active: false,
+      flush: null,
+    },
   };
 
   const el = (id) => document.getElementById(id);
@@ -66,6 +73,23 @@
     }
   }
 
+  function applyParagraphNodeMetrics(p) {
+    const s = state.settings;
+    const fontSize = s.font_size || 15;
+    const indentPx = (s.desktop_indent ?? 0) * fontSize;
+    const spaceEm = (s.paragraph_spacing ?? 1) * 0.62;
+    p.style.textIndent = indentPx > 0 ? `${indentPx}px` : "0";
+    p.style.marginBottom = `${spaceEm}em`;
+  }
+
+  function applyBodyParagraphMetrics(bodyEl) {
+    const s = state.settings;
+    const fontSize = s.font_size || 15;
+    bodyEl.style.fontSize = `${fontSize}px`;
+    bodyEl.style.lineHeight = String(s.line_height || 1.72);
+    bodyEl.querySelectorAll("p").forEach(applyParagraphNodeMetrics);
+  }
+
   function applySettingsToDom() {
     const s = state.settings;
     document.body.className = `theme-${s.theme || "eyecare"}`;
@@ -93,17 +117,9 @@
     });
 
     const bodyEl = el("chapter-body");
+    applyBodyParagraphMetrics(bodyEl);
+
     const fontSize = s.font_size || 15;
-    bodyEl.style.fontSize = `${fontSize}px`;
-    bodyEl.style.lineHeight = String(s.line_height || 1.72);
-
-    const indentPx = (s.desktop_indent ?? 0) * fontSize;
-    const spaceEm = (s.paragraph_spacing ?? 1) * 0.62;
-    bodyEl.querySelectorAll("p").forEach((p) => {
-      p.style.textIndent = indentPx > 0 ? `${indentPx}px` : "0";
-      p.style.marginBottom = `${spaceEm}em`;
-    });
-
     el("set-font-size").value = fontSize;
     el("val-font-size").textContent = `${fontSize}px`;
     el("set-line-height").value = s.line_height || 1.72;
@@ -111,6 +127,7 @@
     el("set-desktop-width").value = s.desktop_width || "claude";
     el("set-desktop-font").value = s.desktop_font || "claude-sans";
     el("set-claude-style").value = s.claude_style || "rich";
+    el("set-claude-stream").value = s.claude_stream || "normal";
     el("set-indent").value = String(s.desktop_indent ?? 0);
     el("set-spacing").value = String(s.paragraph_spacing ?? 1);
     el("set-zh").value = s.zh_convert || "s2twp";
@@ -119,13 +136,275 @@
     el("btn-quick-zh").textContent = ZH_LABELS[s.zh_convert] || "繁簡切換";
   }
 
-  function renderChapter() {
+  function cancelActiveStream(flush = false) {
+    state.stream.runId += 1;
+    if (state.stream.timer !== null) {
+      clearTimeout(state.stream.timer);
+      state.stream.timer = null;
+    }
+    const readingView = el("reading-view");
+    if (readingView) {
+      readingView.querySelectorAll(".claude-stream-cursor").forEach((c) => c.remove());
+    }
+    if (el("stream-dot")) el("stream-dot").classList.add("hidden");
+    if (el("btn-stream-skip")) el("btn-stream-skip").classList.add("hidden");
+    if (state.chapter && el("chapter-nav-footer")) {
+      el("chapter-nav-footer").classList.remove("hidden");
+    }
+
+    const flushFn = state.stream.flush;
+    state.stream.active = false;
+    state.stream.flush = null;
+    if (flush && typeof flushFn === "function") {
+      flushFn();
+    }
+  }
+
+  function streamRenderChapter(bodyEl, ch, styleMode, streamMode, finalMetaText) {
+    const PROFILES = {
+      normal: { thinkMs: 360, minChars: 5, maxChars: 11, tickMs: 24, blockPauseMs: 65, tableRowMs: 65 },
+      fast: { thinkMs: 180, minChars: 16, maxChars: 28, tickMs: 16, blockPauseMs: 28, tableRowMs: 30 },
+      slow: { thinkMs: 500, minChars: 2, maxChars: 5, tickMs: 34, blockPauseMs: 95, tableRowMs: 95 },
+    };
+    const profile = PROFILES[streamMode] || PROFILES.normal;
+    const runId = ++state.stream.runId;
+    state.stream.active = true;
+
+    const tempDiv = document.createElement("div");
+    renderClaudeFormattedBody(tempDiv, ch, styleMode);
+
+    state.stream.flush = () => {
+      el("chapter-title").textContent = ch.title;
+      renderClaudeFormattedBody(bodyEl, ch, styleMode);
+      el("chapter-meta-text").textContent = finalMetaText;
+      el("chapter-nav-footer").classList.remove("hidden");
+      applySettingsToDom();
+    };
+
+    const titleEl = el("chapter-title");
+    const metaEl = el("chapter-meta-text");
+    const footerEl = el("chapter-nav-footer");
+    titleEl.textContent = "";
+    bodyEl.innerHTML = "";
+    footerEl.classList.add("hidden");
+    el("stream-dot").classList.remove("hidden");
+    el("btn-stream-skip").classList.remove("hidden");
+    metaEl.textContent = "Thinking…";
+
+    const isCancelled = () => state.stream.runId !== runId;
+    const schedule = (fn, delay) => {
+      state.stream.timer = setTimeout(() => {
+        state.stream.timer = null;
+        if (!isCancelled()) fn();
+      }, delay);
+    };
+    const nextStepSize = () =>
+      profile.minChars + Math.floor(Math.random() * (profile.maxChars - profile.minChars + 1));
+
+    const cursor = document.createElement("span");
+    cursor.className = "claude-stream-cursor";
+
+    const finishStream = () => {
+      if (isCancelled()) return;
+      cursor.remove();
+      el("stream-dot").classList.add("hidden");
+      el("btn-stream-skip").classList.add("hidden");
+      metaEl.textContent = finalMetaText;
+      footerEl.classList.remove("hidden");
+      state.stream.active = false;
+      state.stream.flush = null;
+    };
+
+    // Build flat queue of blocks from tempDiv
+    const queue = [];
+    for (const node of Array.from(tempDiv.childNodes)) {
+      if (node.nodeType !== Node.ELEMENT_NODE) continue;
+      if (node.classList.contains("claude-table-wrap")) {
+        queue.push({ kind: "table", sourceEl: node });
+      } else if (node.tagName === "UL") {
+        const ulClone = node.cloneNode(false);
+        queue.push({ kind: "mount-ul", listEl: ulClone });
+        for (const li of Array.from(node.children)) {
+          queue.push({
+            kind: "inline",
+            targetParent: ulClone,
+            sourceEl: li,
+            isParagraph: false,
+            isHeading: false,
+            pauseAfter: profile.blockPauseMs,
+          });
+        }
+      } else {
+        queue.push({
+          kind: "inline",
+          targetParent: bodyEl,
+          sourceEl: node,
+          isParagraph: node.tagName === "P",
+          isHeading: node.tagName === "H3",
+          pauseAfter: profile.blockPauseMs,
+        });
+      }
+    }
+
+    let qIdx = 0;
+    const runNextBlock = () => {
+      if (isCancelled()) return;
+      if (qIdx >= queue.length) {
+        finishStream();
+        return;
+      }
+      const item = queue[qIdx++];
+
+      if (item.kind === "mount-ul") {
+        bodyEl.appendChild(item.listEl);
+        runNextBlock();
+        return;
+      }
+
+      if (item.kind === "table") {
+        const wrapClone = item.sourceEl.cloneNode(false);
+        const srcTable = item.sourceEl.querySelector("table");
+        const tableClone = srcTable ? srcTable.cloneNode(false) : document.createElement("table");
+        const srcThead = srcTable ? srcTable.querySelector("thead") : null;
+        if (srcThead) tableClone.appendChild(srcThead.cloneNode(true));
+        const tbodyClone = document.createElement("tbody");
+        tableClone.appendChild(tbodyClone);
+        wrapClone.appendChild(tableClone);
+        bodyEl.appendChild(wrapClone);
+
+        const rows = srcTable ? Array.from(srcTable.querySelectorAll("tbody tr")) : [];
+        let rIdx = 0;
+        const pumpRow = () => {
+          if (isCancelled()) return;
+          if (rIdx >= rows.length) {
+            schedule(runNextBlock, profile.blockPauseMs);
+            return;
+          }
+          const trClone = rows[rIdx++].cloneNode(true);
+          trClone.classList.add("stream-row-in");
+          tbodyClone.appendChild(trClone);
+          schedule(pumpRow, profile.tableRowMs);
+        };
+        pumpRow();
+        return;
+      }
+
+      // item.kind === "inline"
+      const elClone = item.sourceEl.cloneNode(false);
+      if (item.isParagraph) applyParagraphNodeMetrics(elClone);
+      if (item.isHeading) elClone.classList.add("stream-row-in");
+      elClone.appendChild(cursor);
+      item.targetParent.appendChild(elClone);
+
+      const inlineNodes = Array.from(item.sourceEl.childNodes);
+      let cIdx = 0;
+
+      const streamNextChild = () => {
+        if (isCancelled()) return;
+        if (cIdx >= inlineNodes.length) {
+          cursor.remove();
+          schedule(runNextBlock, item.pauseAfter);
+          return;
+        }
+        const child = inlineNodes[cIdx++];
+        if (child.nodeType === Node.TEXT_NODE) {
+          const fullText = child.textContent || "";
+          if (!fullText) {
+            streamNextChild();
+            return;
+          }
+          const tNode = document.createTextNode("");
+          elClone.insertBefore(tNode, cursor);
+          let pos = 0;
+          const pumpText = () => {
+            if (isCancelled()) return;
+            const step = nextStepSize();
+            pos = Math.min(fullText.length, pos + step);
+            tNode.textContent = fullText.slice(0, pos);
+            if (pos < fullText.length) {
+              schedule(pumpText, profile.tickMs);
+            } else {
+              schedule(streamNextChild, profile.tickMs);
+            }
+          };
+          pumpText();
+          return;
+        }
+
+        if (child.nodeType === Node.ELEMENT_NODE && child.classList.contains("claude-bold")) {
+          const fullText = child.textContent || "";
+          const spanClone = child.cloneNode(false);
+          const tNode = document.createTextNode("");
+          spanClone.appendChild(tNode);
+          elClone.insertBefore(spanClone, cursor);
+          if (!fullText) {
+            streamNextChild();
+            return;
+          }
+          let pos = 0;
+          const pumpBold = () => {
+            if (isCancelled()) return;
+            const step = nextStepSize();
+            pos = Math.min(fullText.length, pos + step);
+            tNode.textContent = fullText.slice(0, pos);
+            if (pos < fullText.length) {
+              schedule(pumpBold, profile.tickMs);
+            } else {
+              schedule(streamNextChild, profile.tickMs);
+            }
+          };
+          pumpBold();
+          return;
+        }
+
+        elClone.insertBefore(child.cloneNode(true), cursor);
+        schedule(streamNextChild, Math.min(profile.tickMs, 18));
+      };
+
+      streamNextChild();
+    };
+
+    const startStreamingTitle = () => {
+      if (isCancelled()) return;
+      metaEl.textContent = ch.cached ? "Generating response…" : "Analyzing & streaming…";
+      const fullTitle = ch.title || "";
+      if (!fullTitle) {
+        runNextBlock();
+        return;
+      }
+      const titleText = document.createTextNode("");
+      titleEl.appendChild(titleText);
+      titleEl.appendChild(cursor);
+      let pos = 0;
+      const pumpTitle = () => {
+        if (isCancelled()) return;
+        const step = Math.max(2, Math.floor(nextStepSize() * 0.6));
+        pos = Math.min(fullTitle.length, pos + step);
+        titleText.textContent = fullTitle.slice(0, pos);
+        if (pos < fullTitle.length) {
+          schedule(pumpTitle, profile.tickMs);
+        } else {
+          cursor.remove();
+          schedule(runNextBlock, profile.blockPauseMs);
+        }
+      };
+      pumpTitle();
+    };
+
+    schedule(startStreamingTitle, profile.thinkMs);
+  }
+
+  function renderChapter(options = {}) {
+    cancelActiveStream(false);
+
     const ch = state.chapter;
     const book = state.activeBook;
     const total = state.chapters.length;
 
     if (!ch) {
-      el("topbar-title").textContent = state.bossMode ? "版號與功能確認" : "MoYuReader";
+      el("topbar-title").textContent = state.bossMode
+        ? (state.disguise.boss_title || "版號與功能確認")
+        : "MoYuReader";
       el("chapter-nav-footer").classList.add("hidden");
       applySettingsToDom();
       return;
@@ -140,7 +419,7 @@
       el("meta-branch-text").textContent = total > 0 ? `Ch ${idx + 1}/${total}` : "單章";
     }
 
-    el("chapter-meta-text").textContent =
+    const finalMetaText =
       `${ch.cached ? "Loaded from local cache" : "Fetched & cleaned ads"} · ${ch.paragraphs.length} paragraphs`;
     const echoRow = el("chat-echo-row");
     if (state.lastUserPrompt) {
@@ -149,13 +428,6 @@
     } else {
       echoRow.classList.add("hidden");
     }
-    el("chapter-title").textContent = ch.title;
-
-    const bodyEl = el("chapter-body");
-    renderClaudeFormattedBody(bodyEl, ch, state.settings.claude_style || "rich");
-
-    const footer = el("chapter-nav-footer");
-    footer.classList.remove("hidden");
 
     const hasPrev = total > 0 ? idx > 0 : Boolean(ch.prev_url);
     const hasNext = total > 0 ? idx + 1 < total : Boolean(ch.next_url);
@@ -170,8 +442,24 @@
     el("insp-cache-badge").textContent = ch.cached ? "Cached" : "Fresh";
     el("insp-progress").textContent = total > 0 ? `${idx + 1}/${total}` : "";
     const charCount = ch.paragraphs.join("").length;
-    el("insp-diff-add").textContent = state.bossMode ? "+108,824" : `+${charCount.toLocaleString()}`;
+    el("insp-diff-add").textContent = state.bossMode
+      ? (state.disguise.boss_diff_add || "+1,284")
+      : `+${charCount.toLocaleString()}`;
 
+    const bodyEl = el("chapter-body");
+    const streamMode = state.settings.claude_stream || "normal";
+    const shouldStream = Boolean(options.stream) && !state.bossMode && streamMode !== "off";
+
+    if (shouldStream) {
+      applySettingsToDom();
+      streamRenderChapter(bodyEl, ch, state.settings.claude_style || "rich", streamMode, finalMetaText);
+      return;
+    }
+
+    el("chapter-meta-text").textContent = finalMetaText;
+    el("chapter-title").textContent = ch.title;
+    renderClaudeFormattedBody(bodyEl, ch, state.settings.claude_style || "rich");
+    el("chapter-nav-footer").classList.remove("hidden");
     applySettingsToDom();
   }
 
@@ -200,39 +488,207 @@
     }
   }
 
+  function appendInlineCodeParts(container, text) {
+    const str = String(text || "");
+    const parts = str.split(/(`[^`]+`)/g);
+    for (const part of parts) {
+      if (!part) continue;
+      if (part.startsWith("`") && part.endsWith("`") && part.length >= 2) {
+        const code = document.createElement("code");
+        code.textContent = part.slice(1, -1);
+        container.appendChild(code);
+      } else {
+        container.appendChild(document.createTextNode(part));
+      }
+    }
+  }
+
+  function appendRichInline(container, text) {
+    const str = String(text || "");
+    const parts = str.split(/(\*\*[^*]+\*\*)/g);
+    for (const part of parts) {
+      if (!part) continue;
+      if (part.startsWith("**") && part.endsWith("**") && part.length >= 4) {
+        const strong = document.createElement("strong");
+        appendInlineCodeParts(strong, part.slice(2, -2));
+        container.appendChild(strong);
+      } else {
+        appendInlineCodeParts(container, part);
+      }
+    }
+  }
+
+  function renderBossViewFromDisguise(bv) {
+    const bossEl = el("boss-view");
+    if (!bossEl || !bv || typeof bv !== "object") return;
+    bossEl.innerHTML = "";
+
+    const mainSec = document.createElement("div");
+    mainSec.className = "boss-section";
+
+    if (Array.isArray(bv.bullets) && bv.bullets.length > 0) {
+      const ul = document.createElement("ul");
+      ul.className = "boss-bullets";
+      for (const b of bv.bullets) {
+        const li = document.createElement("li");
+        appendRichInline(li, b);
+        ul.appendChild(li);
+      }
+      mainSec.appendChild(ul);
+    }
+
+    if (Array.isArray(bv.lead_paragraphs)) {
+      for (const text of bv.lead_paragraphs) {
+        const p = document.createElement("p");
+        appendRichInline(p, text);
+        mainSec.appendChild(p);
+      }
+    }
+
+    if (Array.isArray(bv.sections)) {
+      for (const sec of bv.sections) {
+        if (!sec || typeof sec !== "object") continue;
+        if (sec.title) {
+          const h3 = document.createElement("h3");
+          h3.textContent = sec.title;
+          mainSec.appendChild(h3);
+        }
+        if (Array.isArray(sec.paragraphs)) {
+          for (const text of sec.paragraphs) {
+            const p = document.createElement("p");
+            appendRichInline(p, text);
+            mainSec.appendChild(p);
+          }
+        }
+      }
+    }
+
+    if (bv.prompt) {
+      const p = document.createElement("p");
+      p.className = "muted-prompt";
+      appendRichInline(p, bv.prompt);
+      mainSec.appendChild(p);
+    }
+
+    bossEl.appendChild(mainSec);
+
+    if (bv.user_reply) {
+      const row = document.createElement("div");
+      row.className = "boss-user-row";
+      const bubble = document.createElement("div");
+      bubble.className = "user-bubble-static";
+      bubble.textContent = bv.user_reply;
+      row.appendChild(bubble);
+      bossEl.appendChild(row);
+    }
+
+    if (Array.isArray(bv.pills)) {
+      for (const pillText of bv.pills) {
+        const pill = document.createElement("div");
+        pill.className = "disclosure-pill";
+        const str = String(pillText || "");
+        if (str.includes("Added to memory")) {
+          pill.appendChild(document.createTextNode(str + " "));
+          const undo = document.createElement("span");
+          undo.className = "undo-link";
+          undo.textContent = "Undo";
+          pill.appendChild(undo);
+        } else {
+          pill.textContent = str;
+        }
+        bossEl.appendChild(pill);
+      }
+    }
+
+    if (Array.isArray(bv.followup_paragraphs) && bv.followup_paragraphs.length > 0) {
+      const followSec = document.createElement("div");
+      followSec.className = "boss-section";
+      for (const text of bv.followup_paragraphs) {
+        const p = document.createElement("p");
+        appendRichInline(p, text);
+        followSec.appendChild(p);
+      }
+      bossEl.appendChild(followSec);
+    }
+  }
+
+  function applyDisguiseProfile(d) {
+    state.disguise = d && typeof d === "object" ? d : {};
+    const p = state.disguise;
+
+    if (p.avatar && el("profile-avatar")) el("profile-avatar").textContent = p.avatar;
+    if (p.user_name && el("profile-name-text")) el("profile-name-text").textContent = p.user_name;
+    if (p.org_name && el("profile-org-text")) el("profile-org-text").textContent = p.org_name;
+
+    if (p.repo_name) {
+      if (el("insp-folder-name")) el("insp-folder-name").textContent = p.repo_name;
+      if ((!state.activeBook || state.bossMode) && el("meta-book-text")) {
+        el("meta-book-text").textContent = p.repo_name;
+      }
+    }
+    if (p.repo_path && el("insp-path-hint")) el("insp-path-hint").textContent = p.repo_path;
+    if (p.branch_name) {
+      if (el("insp-branch-name")) el("insp-branch-name").textContent = p.branch_name;
+      if ((!state.activeBook || state.bossMode) && el("meta-branch-text")) {
+        el("meta-branch-text").textContent = p.branch_name;
+      }
+    }
+
+    if (Array.isArray(p.connectors)) {
+      const ids = ["connector-1-name", "connector-2-name", "connector-3-name"];
+      ids.forEach((cid, i) => {
+        if (p.connectors[i] && el(cid)) {
+          el(cid).textContent = p.connectors[i];
+        }
+      });
+    }
+
+    if (p.boss_diff_add && (!state.chapter || state.bossMode) && el("insp-diff-add")) {
+      el("insp-diff-add").textContent = p.boss_diff_add;
+    }
+
+    if (p.boss_view && typeof p.boss_view === "object") {
+      renderBossViewFromDisguise(p.boss_view);
+    }
+  }
+
   function createFakeTableElement(templateIdx) {
-    const templates = [
+    const defaultTemplates = [
       {
         headers: ["服務模組", "張數", "完成", "剩餘 SP", "重點"],
         rows: [
-          ["Core Engine", "27", "3", "23.2", "剩餘 SP 的六成在這裡，有 6 張長期結轉，多語系翻譯可以合成一組處理"],
-          ["API Gateway", "12", "3", "4.5", "8 張都卡在 Code Review（Alex），限流中介層的 3488／3489 還要估點"],
-          ["Sync Worker", "6", "0", "4.6", "背景排程切換還沒開始；快取同步兩張合計 8 SP，建議分兩個 sprint 做"],
-          ["Edge Cache", "5", "0", "3.3", "離線逾時重試 2 張可以沿用 Core Engine 的修法"],
-          ["Web Client", "7", "6", "0.3", "✓ 這批快修完了，剩 5931 在等 QA 驗證"],
-          ["其他", "3", "1", "2.0", "共用 1 張（6045）、舊版相容 2 張；這段的 Backlog 另外收了腳本舊單"],
+          ["Core Engine", "18", "5", "12.5", "剩餘點數集中於快取層重構，多語系文案可合併為同一批處理"],
+          ["API Gateway", "10", "4", "4.0", "有 3 張等待 Code Review（Alex），限流中介層的 API-204／205 尚需估點"],
+          ["Sync Worker", "6", "1", "3.5", "背景排程重試尚未開始；批次同步兩張合計 6 SP，建議拆兩個 sprint"],
+          ["Edge Cache", "5", "2", "2.0", "逾時重試 2 張可直接沿用 Core Engine 的重試策略"],
+          ["Web Client", "7", "6", "0.5", "✓ 本批介面修正大致完成，剩 UI-309 等待 QA 驗證"],
+          ["其他", "3", "1", "1.5", "共用設定 1 張（OPS-405）、舊版相容 2 張；Backlog 另收錄腳本整理單"],
         ],
       },
       {
         headers: ["元件", "版本", "狀態", "驗證進度", "備註"],
         rows: [
-          ["Power Manager", "v2.4.1", "✓ Passed", "100%", "低電量門檻已寫入，待不同負載環境實測"],
-          ["Stream Server", "v2.4.1", "⏳ Review", "85%", "連線暫停時不再重送重複事件（CORE-3376 已結案）"],
-          ["Auth / BLE", "v2.4.0", "⚠️ Check", "60%", "需確認 OFF 僅擋第三方用戶端或連帶關閉本地連線"],
-          ["Report UI", "v2.5-rc", "✓ Closed", "100%", "API-3174 已完成，待掛入 EPIC-1389 上層規劃"],
+          ["Cache Manager", "v2.4.1", "✓ Passed", "100%", "高併發快取失效門檻已寫入設定檔，待壓測環境實測"],
+          ["Stream Server", "v2.4.1", "⏳ Review", "85%", "連線暫停時不再重送重複事件（CORE-108 已結案）"],
+          ["Auth Middleware", "v2.4.0", "⚠️ Check", "60%", "需確認停用 Token 快取時是否僅影響外部用戶端或包含內部排程"],
+          ["Report UI", "v2.5-rc", "✓ Closed", "100%", "UI-302 已完成，待掛入 EPIC-501 本季規劃"],
         ],
       },
       {
         headers: ["工單編號", "歸屬分類", "負責人員", "優先度", "最新狀態"],
         rows: [
-          ["OPS-419", "基礎設施", "Sam", "Unknown", "⚠️ idle 與低功耗模式下背景執行緒未釋放，待指派"],
-          ["API-1036", "Core / UI", "Lin", "Medium", "✓ 已於當晚修復文案錯字，目前等待 Kai 驗收"],
-          ["CORE-2048", "門檻調整", "Lin", "High", "已轉 review，請 QA 協助錄製不同負載下的切換現象"],
-          ["UI-812", "Web Client", "Alex", "Medium", "⚠️ IO 模組相容層已 Done，請確認是否為新版專用"],
+          ["OPS-401", "基礎設施", "Sam", "Medium", "⚠️ 閒置連線池在背景排程結束後未釋放，待指派處理"],
+          ["API-201", "Core / UI", "Lin", "Low", "✓ 已修復錯誤訊息文案錯字，目前等待 Kai 驗收"],
+          ["CORE-101", "效能調整", "Lin", "High", "已轉 review，請 QA 協助錄製不同併發量下的切換曲線"],
+          ["UI-305", "Web Client", "Alex", "Medium", "⚠️ 匯出模組相容層已 Done，請確認是否為新版介面專用"],
         ],
       },
     ];
 
+    const templates =
+      Array.isArray(state.disguise.tables) && state.disguise.tables.length > 0
+        ? state.disguise.tables
+        : defaultTemplates;
     const tpl = templates[templateIdx % templates.length];
     const wrap = document.createElement("div");
     wrap.className = "claude-table-wrap";
@@ -285,27 +741,38 @@
     }
 
     const rng = makeRng(`${ch.title || ""}:${ch.index ?? 0}:${paras.length}`);
-    const HEADINGS = [
-      "新 bug（13:51 之後新開）",
-      "待處理項目（新增 T61–T64）",
-      "昨晚其他進展",
-      "EPIC-1391 Core Sync",
-      "EPIC-1212 Flow Control（原本就有的 Initiative）",
-      "模組同步檢查與異常追蹤",
-      "各專案剩餘工作與歸屬確認",
-    ];
-    const TICKETS = [
-      "OPS-419", "API-1036", "CORE-2048", "UI-812",
-      "AUTH-149", "SYNC-883", "CORE-2058", "API-1042",
-      "CORE-208", "UI-821", "API-1096", "EPIC-1389",
-    ];
-    const CHIPS = ["v2.4.1", "Core Engine", "Ready for Review", "CACHE_POLICY", "v2.4.0"];
-    const LEAD_PREFIXES = ["Issue 同步：完成。", "檢視結果彙整：", "狀態更新確認："];
-    const OUTROS = [
-      "哪張放錯跟我說，我再移過去。",
-      "要我把上面列出的工單全部掛到對應的 Epic 下嗎？ ›",
-      "需要我針對下一段進度繼續同步檢查嗎？ ›",
-    ];
+    const d = state.disguise || {};
+    const HEADINGS = Array.isArray(d.headings) && d.headings.length > 0
+      ? d.headings
+      : [
+          "新回報項目（今日例行檢查）",
+          "待處理任務（Sprint 12）",
+          "本週其他進展",
+          "EPIC-501 Core Sync",
+          "EPIC-502 Flow Control（延續追蹤項目）",
+          "模組同步檢查與異常追蹤",
+          "各專案剩餘工作與歸屬確認",
+        ];
+    const TICKETS = Array.isArray(d.tickets) && d.tickets.length > 0
+      ? d.tickets
+      : [
+          "OPS-401", "API-201", "CORE-101", "UI-305",
+          "AUTH-112", "SYNC-214", "CORE-108", "API-204",
+          "UI-302", "UI-309", "OPS-405", "EPIC-501",
+        ];
+    const CHIPS = Array.isArray(d.chips) && d.chips.length > 0
+      ? d.chips
+      : ["v2.4.1", "Core Engine", "Ready for Review", "CACHE_POLICY", "v2.4.0"];
+    const LEAD_PREFIXES = Array.isArray(d.lead_prefixes) && d.lead_prefixes.length > 0
+      ? d.lead_prefixes
+      : ["Issue 同步：完成。", "檢視結果彙整：", "狀態更新確認："];
+    const OUTROS = Array.isArray(d.outros) && d.outros.length > 0
+      ? d.outros
+      : [
+          "哪張放錯跟我說，我再移過去。",
+          "要我把上面列出的工單全部掛到對應的 Epic 下嗎？ ›",
+          "需要我針對下一段進度繼續同步檢查嗎？ ›",
+        ];
 
     // Opening summary paragraph
     const leadP = document.createElement("p");
@@ -528,7 +995,7 @@
     }
   }
 
-  function applyStatePayload(res, scrollOverride = null) {
+  function applyStatePayload(res, scrollOverride = null, options = {}) {
     if (!res) return;
     if (res.books) state.books = res.books;
     if (res.settings) state.settings = res.settings;
@@ -536,8 +1003,9 @@
     if (res.chapters !== undefined) state.chapters = res.chapters;
     if (res.chapter !== undefined) state.chapter = res.chapter;
     if (res.custom_ad_rules !== undefined) el("set-ad-rules").value = res.custom_ad_rules;
+    if (res.disguise !== undefined) applyDisguiseProfile(res.disguise);
 
-    renderChapter();
+    renderChapter({ stream: Boolean(options.stream) });
     renderToc();
     renderBookshelf();
 
@@ -567,7 +1035,7 @@
       showToast(res ? res.error : "載入失敗", 4000);
       return;
     }
-    applyStatePayload(res, 0);
+    applyStatePayload(res, 0, { stream: true });
   }
 
   async function goNextChapter(keepPrompt = false) {
@@ -581,7 +1049,7 @@
       await loadChapterIndex(state.chapter.index + 1);
     } else if (state.chapter.next_url) {
       const res = await apiCall("load_chapter_url", state.chapter.next_url, false);
-      if (res && res.ok) applyStatePayload(res, 0);
+      if (res && res.ok) applyStatePayload(res, 0, { stream: true });
       else if (res) showToast(res.error, 4000);
     }
   }
@@ -597,7 +1065,7 @@
       await loadChapterIndex(state.chapter.index - 1);
     } else if (state.chapter.prev_url) {
       const res = await apiCall("load_chapter_url", state.chapter.prev_url, false);
-      if (res && res.ok) applyStatePayload(res, 0);
+      if (res && res.ok) applyStatePayload(res, 0, { stream: true });
       else if (res) showToast(res.error, 4000);
     }
   }
@@ -621,7 +1089,7 @@
       await loadChapterIndex(state.chapter.index, true);
     } else if (state.chapter.url) {
       const res = await apiCall("load_chapter_url", state.chapter.url, true);
-      if (res && res.ok) applyStatePayload(res, 0);
+      if (res && res.ok) applyStatePayload(res, 0, { stream: true });
       else if (res) showToast(res.error, 4000);
     }
   }
@@ -680,6 +1148,9 @@
 
   function setBossMode(enabled) {
     state.bossMode = Boolean(enabled);
+    if (state.bossMode) {
+      cancelActiveStream(true);
+    }
     el("reading-view").classList.toggle("hidden", state.bossMode);
     el("boss-view").classList.toggle("hidden", !state.bossMode);
     el("btn-mode-read").classList.toggle("active", !state.bossMode);
@@ -687,12 +1158,13 @@
     el("boss-switch").checked = state.bossMode;
 
     if (state.bossMode) {
-      el("topbar-title").textContent = "版號與功能確認";
+      const p = state.disguise || {};
+      el("topbar-title").textContent = p.boss_title || "版號與功能確認";
       el("composer-input").placeholder = "Type / for commands";
-      el("meta-book-text").textContent = "core-api-service";
+      el("meta-book-text").textContent = p.repo_name || "core-api-service";
       el("meta-source-text").textContent = "Local";
-      el("meta-branch-text").textContent = "main";
-      el("insp-diff-add").textContent = "+108,824";
+      el("meta-branch-text").textContent = p.branch_name || "main";
+      el("insp-diff-add").textContent = p.boss_diff_add || "+1,284";
     } else {
       el("composer-input").placeholder = "輸入「下一章」、「第N章」、貼上網址或 / 指令...";
       renderChapter();
@@ -741,7 +1213,7 @@
         switchLeftPanel("bookshelf");
       } else if (low === "/demo") {
         state.lastUserPrompt = val;
-        applyStatePayload(await apiCall("open_demo"), 0);
+        applyStatePayload(await apiCall("open_demo"), 0, { stream: true });
       } else if (low === "/zh") {
         await cycleZhMode();
       } else if (low === "/style") {
@@ -750,8 +1222,13 @@
         await patchSettings({ claude_style: nextStyle });
         renderChapter();
         showToast(`排版風格：${nextStyle}`);
+      } else if (low === "/stream") {
+        const order = ["normal", "fast", "slow", "off"];
+        const nextStream = order[(order.indexOf(state.settings.claude_stream || "normal") + 1) % order.length];
+        await patchSettings({ claude_stream: nextStream });
+        showToast(`顯示方式：${nextStream}`);
       } else {
-        showToast("可用指令：/next, /prev, /reload, /toc, /books, /boss, /demo, /zh, /style");
+        showToast("可用指令：/next, /prev, /reload, /toc, /books, /boss, /demo, /zh, /style, /stream");
       }
       return;
     }
@@ -841,6 +1318,27 @@
       await patchSettings({ claude_style: "plain" });
       renderChapter();
       showToast("已切換為純淨小說排版");
+      return;
+    }
+    if (["關閉串流", "一次顯示", "取消串流"].includes(low)) {
+      await patchSettings({ claude_stream: "off" });
+      cancelActiveStream(true);
+      showToast("已切換為一次全部顯示");
+      return;
+    }
+    if (["開啟串流", "串流模式", "標準串流"].includes(low)) {
+      await patchSettings({ claude_stream: "normal" });
+      showToast("已開啟 Claude 串流輸出（標準）");
+      return;
+    }
+    if (["快速串流"].includes(low)) {
+      await patchSettings({ claude_stream: "fast" });
+      showToast("已切換為 Claude 串流輸出（快速）");
+      return;
+    }
+    if (["慢速串流"].includes(low)) {
+      await patchSettings({ claude_stream: "slow" });
+      showToast("已切換為 Claude 串流輸出（慢速沉浸）");
       return;
     }
 
@@ -985,8 +1483,16 @@
     el("boss-switch").addEventListener("change", (e) => setBossMode(e.target.checked));
 
     el("btn-side-demo").addEventListener("click", async () => {
-      applyStatePayload(await apiCall("open_demo"), 0);
+      applyStatePayload(await apiCall("open_demo"), 0, { stream: true });
       switchLeftPanel("toc");
+    });
+
+    el("btn-stream-skip").addEventListener("click", (e) => {
+      e.stopPropagation();
+      cancelActiveStream(true);
+    });
+    el("chapter-meta-pill").addEventListener("click", () => {
+      if (state.stream.active) cancelActiveStream(true);
     });
 
     el("btn-prev-top").addEventListener("click", goPrevChapter);
@@ -1040,6 +1546,12 @@
       await patchSettings({ claude_style: e.target.value });
       renderChapter();
     });
+    el("set-claude-stream").addEventListener("change", async (e) => {
+      await patchSettings({ claude_stream: e.target.value });
+      if (e.target.value === "off" && state.stream.active) {
+        cancelActiveStream(true);
+      }
+    });
     el("set-indent").addEventListener("change", (e) => {
       patchSettings({ desktop_indent: Number(e.target.value) });
     });
@@ -1068,7 +1580,7 @@
         const act = item.dataset.action;
         if (act === "reload") await reloadCurrentChapter();
         else if (act === "refresh-toc") el("btn-toc-refresh").click();
-        else if (act === "demo") applyStatePayload(await apiCall("open_demo"), 0);
+        else if (act === "demo") applyStatePayload(await apiCall("open_demo"), 0, { stream: true });
         else if (act === "copy-chapter" && state.chapter) {
           try {
             await navigator.clipboard.writeText(

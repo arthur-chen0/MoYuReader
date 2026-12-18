@@ -8,6 +8,7 @@ import os
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 from novel_reader.models import (
     BookshelfEntry,
@@ -39,6 +40,7 @@ class Storage:
         self.db_path = self.data_dir / "library.db"
         self.settings_path = self.data_dir / "settings.json"
         self.ad_rules_path = self.data_dir / "ad_rules.txt"
+        self.disguise_path = self.data_dir / "disguise.json"
         self._init_db()
 
     def _connect(self) -> sqlite3.Connection:
@@ -311,3 +313,19 @@ class Storage:
             if stripped and not stripped.startswith("#"):
                 rules.append(stripped)
         return rules
+
+    def load_disguise_profile(self) -> dict[str, Any]:
+        """Load optional local-only personal disguise profile from disguise.json."""
+        if not self.disguise_path.exists():
+            return {}
+        try:
+            raw = self.disguise_path.read_text(encoding="utf-8")
+            data = json.loads(raw)
+            return data if isinstance(data, dict) else {}
+        except (OSError, json.JSONDecodeError):
+            return {}
+
+    def save_disguise_profile(self, profile: dict[str, Any]) -> None:
+        """Persist local-only personal disguise profile to disguise.json."""
+        payload = json.dumps(profile, ensure_ascii=False, indent=2)
+        self.disguise_path.write_text(payload, encoding="utf-8")

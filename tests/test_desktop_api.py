@@ -39,19 +39,32 @@ def test_desktop_ui_assets_exist_and_parse():
     assert soup.select_one("#resizer-right") is not None
     assert soup.select_one("#set-desktop-font") is not None
     assert soup.select_one("#set-claude-style") is not None
+    assert soup.select_one("#set-claude-stream") is not None
+    assert soup.select_one("#btn-stream-skip") is not None
+    assert soup.select_one("#stream-dot") is not None
     edges = {el.get("data-edge") for el in soup.select(".win-edge")}
     assert edges == {"n", "s", "e", "w", "ne", "nw", "se", "sw"}
     assert soup.select_one("#chat-echo-row") is not None
     assert soup.select_one("#chat-echo-text") is not None
+    assert soup.select_one("#profile-avatar") is not None
+    assert soup.select_one("#profile-name-text") is not None
+    assert soup.select_one("#profile-org-text") is not None
+    assert soup.select_one("#connector-1-name") is not None
+    assert soup.select_one("#connector-2-name") is not None
+    assert soup.select_one("#connector-3-name") is not None
 
     css_text = css_file.read_text(encoding="utf-8")
     assert ".claude-table" in css_text
+    assert ".claude-stream-cursor" in css_text
 
     js_text = js_file.read_text(encoding="utf-8")
     assert "下一章" in js_text
     assert "上一章" in js_text
     assert "jumpToChapterNumber" in js_text
     assert "renderClaudeFormattedBody" in js_text
+    assert "applyDisguiseProfile" in js_text
+    assert "streamRenderChapter" in js_text
+    assert "cancelActiveStream" in js_text
 
     inspector = soup.select_one("#right-inspector")
     assert inspector is not None
@@ -73,6 +86,7 @@ def test_desktop_api_demo_progress_settings_and_ad_rules(tmp_path):
     assert init_state["settings"]["desktop_indent"] == 0
     assert init_state["settings"]["desktop_font"] == "claude-sans"
     assert init_state["settings"]["claude_style"] == "rich"
+    assert init_state["settings"]["claude_stream"] == "normal"
     assert init_state["active_book"] is not None
     assert len(init_state["chapters"]) == 3
     assert init_state["chapter"]["index"] == 0
@@ -115,8 +129,13 @@ def test_desktop_api_demo_progress_settings_and_ad_rules(tmp_path):
     assert clamped["settings"]["desktop_font"] == "claude-serif"
     assert clamped["settings"]["claude_style"] == "light"
 
-    invalid_style = api.update_settings({"claude_style": "bogus"})
+    invalid_style = api.update_settings({"claude_style": "bogus", "claude_stream": "bogus"})
     assert invalid_style["settings"]["claude_style"] == "rich"
+    assert invalid_style["settings"]["claude_stream"] == "normal"
+
+    for mode in ("fast", "slow", "off", "normal"):
+        stream_res = api.update_settings({"claude_stream": mode})
+        assert stream_res["settings"]["claude_stream"] == mode
 
     ch2_simp = api.load_chapter(book_id, 1)
     assert "拾光书屋" in "\n".join(ch2_simp["chapter"]["paragraphs"])
@@ -167,3 +186,24 @@ def test_desktop_api_open_novel543_url_mocked(tmp_path):
     assert res["active_book"]["title"] == "測試書籍"
     assert res["active_book"]["author"] == "作者甲"
     assert res["chapter"]["paragraphs"] == ["清晨微風拂面。"]
+
+
+def test_desktop_api_loads_local_disguise_profile(tmp_path):
+    store = Storage(data_dir=tmp_path)
+    api = DesktopApi(storage=store)
+    assert api.get_init_state()["disguise"] == {}
+
+    store.save_disguise_profile(
+        {
+            "user_name": "Demo Dev",
+            "repo_name": "demo-repo",
+            "tickets": ["DEMO-1"],
+        }
+    )
+    init_state = api.get_init_state()
+    assert init_state["disguise"]["user_name"] == "Demo Dev"
+    assert init_state["disguise"]["repo_name"] == "demo-repo"
+    assert init_state["disguise"]["tickets"] == ["DEMO-1"]
+
+    store.disguise_path.write_text("{invalid json", encoding="utf-8")
+    assert store.load_disguise_profile() == {}

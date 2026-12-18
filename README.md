@@ -153,6 +153,76 @@ uv run moyu-reader-app "https://www.novel543.com/0205713425/"
 ^歡迎光臨.*小說網$
 ```
 
+### 個人化本地偽裝設定（選用，不上傳 GitHub）
+
+若希望桌面版左側使用者名稱、右側 `Environment / Connectors / Changes` 面板、報告風假表格與老闆鍵畫面顯示自己的工作專案代號，可在專案目錄外的 `~/.novel-reader/disguise.json`（Windows 為 `C:\Users\<你的帳號>\.novel-reader\disguise.json`，亦可透過 `NOVEL_READER_HOME` 覆寫）建立個人設定檔。該檔案已列入 `.gitignore` 且存放於專案倉庫之外，執行 `git push` 時不會外洩任何私人資訊。
+
+| 欄位 | 用途說明 |
+| --- | --- |
+| `avatar` / `user_name` / `org_name` | 左下角頭像縮寫、使用者名稱與組織名稱 |
+| `repo_name` / `repo_path` / `branch_name` | 右側 `Environment` 與底部狀態列的預設專案名稱、路徑提示與分支名稱 |
+| `connectors` | 右側 `Connectors` 三個連線項目名稱陣列（最多 3 項） |
+| `boss_title` / `boss_diff_add` | 老闆鍵模式頂部標題與右側 `Changes` 新增行數顯示 |
+| `headings` / `tickets` / `chips` / `lead_prefixes` / `outros` | Claude 報告風排版隨機穿插的小標、工單代號、狀態標籤、開頭導語與結尾追問 |
+| `tables` | 報告風內嵌 Markdown 假表格陣列（每項含 `headers` 與 `rows`） |
+| `boss_view` | 老闆鍵完整除錯對話結構（支援 `bullets`、`lead_paragraphs`、`sections`、`prompt`、`user_reply`、`pills`、`followup_paragraphs`，內文支援 `**粗體**` 與 `` `行內程式碼` ``） |
+
+完整泛用設定範本（可依需求只填想覆寫的欄位）：
+
+```json
+{
+  "avatar": "ME",
+  "user_name": "My Name",
+  "org_name": "- My Team Workspace",
+  "repo_name": "my-service-repo",
+  "repo_path": "· ~/projects/my-service",
+  "branch_name": "main",
+  "boss_title": "版號與功能確認",
+  "boss_diff_add": "+1,284",
+  "connectors": ["Issue Tracker MCP", "CI Pipeline", "Metrics Hub"],
+  "headings": ["新回報項目", "待處理任務（Sprint 12）", "本週其他進展"],
+  "tickets": ["PROJ-101", "API-204", "CORE-308"],
+  "chips": ["v2.4.1", "Ready for Review", "CACHE_POLICY"],
+  "lead_prefixes": ["Issue 同步：完成。", "檢視結果彙整："],
+  "outros": ["要我把上面列出的工單全部掛到對應的 Epic 下嗎？ ›"],
+  "tables": [
+    {
+      "headers": ["服務模組", "張數", "完成", "剩餘 SP", "重點"],
+      "rows": [
+        ["Core Engine", "12", "4", "8.0", "快取層重構中，剩餘項目待合併"],
+        ["API Gateway", "8", "5", "2.5", "✓ 等待 Code Review 與整合測試"]
+      ]
+    }
+  ],
+  "boss_view": {
+    "bullets": [
+      "全部分支 `SYNC / CACHE_POLICY` → 零命中",
+      "Issue Graph 查 `API-204` 關聯物件，沒有開啟中的 PR"
+    ],
+    "lead_paragraphs": [
+      "查過 `src/workers/sync_job.py` 最新 commit 仍是 `a1b2c3d`。"
+    ],
+    "sections": [
+      {
+        "title": "結論",
+        "paragraphs": [
+          "開發紀錄寫得很完整，**但這幾個 commit 還沒 push 上遠端倉庫**。"
+        ]
+      }
+    ],
+    "prompt": "要我在工單留言提醒推上來嗎？ ›",
+    "user_reply": "我自己跟他說",
+    "pills": ["Ran a command (1 failed) ›", "Added to memory ›"],
+    "followup_paragraphs": [
+      "好，那就交給你跟他說。"
+    ]
+  }
+}
+```
+
+- 修改 `disguise.json` 後**重新啟動桌面版**即會生效；若檔案不存在或 JSON 格式有誤，程式會自動安全退回內建泛用預設值。
+- 換電腦時只要將 `~/.novel-reader/disguise.json` 複製到新電腦的相同位置即可保留個人偽裝設定。
+
 ---
 
 ## 專案結構與開發

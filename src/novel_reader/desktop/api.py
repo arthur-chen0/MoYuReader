@@ -152,16 +152,20 @@ class DesktopApi:
             self._prefetch_url_async(chapters[chapter_index + 1].url)
 
     def get_init_state(self) -> dict[str, Any]:
-        """Return initial bookshelf, settings, ad rules, and active reading state."""
+        """Return initial bookshelf, settings, ad rules, disguise profile, and reading state."""
+        disguise = self.storage.load_disguise_profile()
         if self._initial_demo:
             self._initial_demo = False
-            return self.open_demo()
+            res = self.open_demo()
+            res["disguise"] = disguise
+            return res
 
         if self._initial_url:
             target = self._initial_url
             self._initial_url = None
             res = self.open_url(target)
             if res.get("ok"):
+                res["disguise"] = disguise
                 return res
             state = self._base_state()
             state["error"] = res.get("error", "")
@@ -171,6 +175,7 @@ class DesktopApi:
         if books:
             opened = self.open_book(books[0].book_id)
             if opened.get("ok"):
+                opened["disguise"] = disguise
                 return opened
 
         return self._base_state()
@@ -185,6 +190,7 @@ class DesktopApi:
             "chapters": [],
             "chapter": None,
             "custom_ad_rules": self._read_ad_rules_text(),
+            "disguise": self.storage.load_disguise_profile(),
         }
 
     def open_demo(self) -> dict[str, Any]:
@@ -429,6 +435,7 @@ class DesktopApi:
                 "desktop_indent",
                 "desktop_font",
                 "claude_style",
+                "claude_stream",
                 "left_sidebar_width",
                 "right_sidebar_width",
             ):
