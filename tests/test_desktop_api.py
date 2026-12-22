@@ -40,8 +40,10 @@ def test_desktop_ui_assets_exist_and_parse():
     assert soup.select_one("#set-desktop-font") is not None
     assert soup.select_one("#set-claude-style") is not None
     assert soup.select_one("#set-claude-stream") is not None
+    assert soup.select_one("#set-claude-think") is not None
     assert soup.select_one("#set-toc-disguise") is not None
     assert soup.select_one("#set-disguise-prompt") is not None
+    assert soup.select_one("#set-disguise-input") is not None
     assert soup.select_one("#btn-toc-disguise") is not None
     assert soup.select_one("#btn-toc-prefetch") is not None
     assert soup.select_one("#btn-toc-search-mode") is not None
@@ -56,6 +58,7 @@ def test_desktop_ui_assets_exist_and_parse():
     assert soup.select_one("#seamless-hint") is not None
     assert soup.select_one("#btn-stream-skip") is not None
     assert soup.select_one("#stream-dot") is not None
+    assert soup.select_one("#thinking-trace-box") is not None
     edges = {el.get("data-edge") for el in soup.select(".win-edge")}
     assert edges == {"n", "s", "e", "w", "ne", "nw", "se", "sw"}
     assert soup.select_one("#chat-echo-row") is not None
@@ -72,6 +75,8 @@ def test_desktop_ui_assets_exist_and_parse():
     css_text = css_file.read_text(encoding="utf-8")
     assert ".claude-table" in css_text
     assert ".claude-stream-cursor" in css_text
+    assert ".thinking-trace" in css_text
+    assert "thinkingShimmer" in css_text
     assert ".claude-code-block" in css_text
     assert ".claude-blockquote" in css_text
     assert ".claude-tool-pill" in css_text
@@ -90,6 +95,9 @@ def test_desktop_ui_assets_exist_and_parse():
     assert "applyDisguiseProfile" in js_text
     assert "streamRenderChapter" in js_text
     assert "cancelActiveStream" in js_text
+    assert "DEFAULT_THINKING_STEPS" in js_text
+    assert "pickThinkingSteps" in js_text
+    assert "thinkInterval" in js_text
     assert "CLAUDE_TEMPLATE_IDS" in js_text
     assert "pickChapterTemplate" in js_text
     assert "DEFAULT_TEMPLATE_PACKS" in js_text
@@ -104,6 +112,10 @@ def test_desktop_ui_assets_exist_and_parse():
     assert "cancelSeamlessTyping" in js_text
     assert "archiveCurrentTurnToHistory" in js_text
     assert "clearChatHistoryTurns" in js_text
+    assert "composerDisguise" in js_text
+    assert "startComposerTabAutoType" in js_text
+    assert "resetComposerDisguise" in js_text
+    assert "disguise_input" in js_text
 
     inspector = soup.select_one("#right-inspector")
     assert inspector is not None
@@ -175,6 +187,10 @@ def test_desktop_api_demo_progress_settings_and_ad_rules(tmp_path):
     for mode in ("fast", "slow", "off", "normal"):
         stream_res = api.update_settings({"claude_stream": mode})
         assert stream_res["settings"]["claude_stream"] == mode
+
+    assert api.update_settings({"claude_think_sec": 25.5})["settings"]["claude_think_sec"] == 25.5
+    assert api.update_settings({"claude_think_sec": -2})["settings"]["claude_think_sec"] == 0.0
+    assert api.update_settings({"claude_think_sec": 45})["settings"]["claude_think_sec"] == 30.0
 
     ch2_simp = api.load_chapter(book_id, 1)
     assert "拾光书屋" in "\n".join(ch2_simp["chapter"]["paragraphs"])
@@ -255,10 +271,15 @@ def test_desktop_api_import_search_prefetch_updates_and_live_rules(tmp_path):
     api = DesktopApi(storage=store)
 
     # Disguise realism & seamless next settings
-    s_res = api.update_settings({"toc_disguise": True, "disguise_prompt": False, "seamless_next": False})
+    s_res = api.update_settings(
+        {"toc_disguise": True, "disguise_prompt": False, "disguise_input": False, "seamless_next": False}
+    )
     assert s_res["settings"]["toc_disguise"] is True
     assert s_res["settings"]["disguise_prompt"] is False
+    assert s_res["settings"]["disguise_input"] is False
     assert s_res["settings"]["seamless_next"] is False
+    s_res_on = api.update_settings({"disguise_input": True})
+    assert s_res_on["settings"]["disguise_input"] is True
 
     from novel_reader.desktop.main import _resolve_ui_index
 

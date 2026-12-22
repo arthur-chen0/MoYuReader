@@ -22,8 +22,10 @@
       desktop_font: "claude-sans",
       claude_style: "rich",
       claude_stream: "normal",
+      claude_think_sec: 5.0,
       toc_disguise: false,
       disguise_prompt: true,
+      disguise_input: true,
       seamless_next: true,
       paragraph_spacing: 1,
       zh_convert: "s2twp",
@@ -44,6 +46,15 @@
     seamlessTyping: false,
     seamlessTypeRunId: 0,
     seamlessTypeTimer: null,
+    composerDisguise: {
+      target: "",
+      pos: 0,
+      bypass: false,
+      composing: false,
+      autoTyping: false,
+      autoRunId: 0,
+      autoTimer: null,
+    },
     lastUserPrompt: "",
     lastWorkPromptIdx: -1,
     lastBossViewIdx: -1,
@@ -54,10 +65,53 @@
     stream: {
       runId: 0,
       timer: null,
+      thinkInterval: null,
       active: false,
       flush: null,
     },
   };
+
+  const DEFAULT_THINKING_STEPS = [
+    [
+      "先確認目前模組的相依關係與資料流向。",
+      "比對前次修改範圍，篩選需要補充說明的關鍵點。",
+      "檢查呼叫端是否已涵蓋所有回傳狀態與錯誤碼。",
+      "對照單元測試案例，確認邊界條件與相容性。",
+      "整理成條列重點與可直接閱讀的結構。",
+    ],
+    [
+      "檢查設定檔預設值與邊界條件是否一致。",
+      "對照現有執行紀錄，排除重複與雜訊訊息。",
+      "追蹤非同步任務與計時器的清除時機。",
+      "確認狀態持久化欄位與舊版資料相容。",
+      "彙整目前狀態與後續建議步驟。",
+    ],
+    [
+      "快速掃描相關檔案位置與函式呼叫順序。",
+      "驗證幾個容易遺漏的例外處理分支。",
+      "比對介面狀態切換時是否有遺留暫存欄位。",
+      "評估不同參數組合下的輸出格式穩定度。",
+      "準備分段輸出完整摘要與對照表。",
+    ],
+    [
+      "確認目前分支與前一個穩定版本的差異範圍。",
+      "整理關鍵變更項目與受影響的模組清單。",
+      "逐項核對設定選項名稱與預設行為說明。",
+      "排除與本輪目標無關的暫時性改動紀錄。",
+      "依照閱讀順序組織最終回覆內容。",
+    ],
+  ];
+
+  function pickThinkingSteps() {
+    const custom = state.disguise && state.disguise.thinking_steps;
+    const pool = Array.isArray(custom) && custom.length > 0 ? custom : DEFAULT_THINKING_STEPS;
+    const picked = pool[Math.floor(Math.random() * pool.length)];
+    return Array.isArray(picked) ? picked.map((s) => String(s)) : DEFAULT_THINKING_STEPS[0];
+  }
+
+  function formatThoughtLabel(ms) {
+    return `Thought for ${Math.max(0.4, ms / 1000).toFixed(1)}s`;
+  }
 
   const DEFAULT_WORK_PROMPTS = [
     "幫我再確認下一個模組的狀態",
@@ -285,13 +339,22 @@
     el("set-desktop-font").value = s.desktop_font || "claude-sans";
     el("set-claude-style").value = s.claude_style || "rich";
     el("set-claude-stream").value = s.claude_stream || "normal";
+    const thinkSec = Number(s.claude_think_sec ?? 5.0);
+    if (el("set-claude-think")) el("set-claude-think").value = String(thinkSec);
+    if (el("val-claude-think")) {
+      el("val-claude-think").textContent = thinkSec <= 0 ? "關閉" : `${thinkSec.toFixed(1)}s`;
+    }
     if (el("set-toc-disguise")) el("set-toc-disguise").value = String(Boolean(s.toc_disguise));
     if (el("set-disguise-prompt")) {
       el("set-disguise-prompt").value = String(s.disguise_prompt !== false);
     }
+    if (el("set-disguise-input")) {
+      el("set-disguise-input").value = String(s.disguise_input !== false);
+    }
     if (el("set-seamless-next")) {
       el("set-seamless-next").value = String(s.seamless_next !== false);
     }
+    updateComposerPlaceholder();
     if (el("btn-toc-disguise")) {
       el("btn-toc-disguise").classList.toggle("active", Boolean(s.toc_disguise));
     }
@@ -311,6 +374,17 @@
     if (state.stream.timer !== null) {
       clearTimeout(state.stream.timer);
       state.stream.timer = null;
+    }
+    if (state.stream.thinkInterval !== null) {
+      clearInterval(state.stream.thinkInterval);
+      state.stream.thinkInterval = null;
+    }
+    const metaPill = el("chapter-meta-pill");
+    if (metaPill) {
+      metaPill.classList.remove("is-thinking", "trace-open");
+    }
+    if (!flush && el("thinking-trace-box")) {
+      el("thinking-trace-box").classList.add("hidden");
     }
     const readingView = el("reading-view");
     if (readingView) {
@@ -332,37 +406,116 @@
 
   function streamRenderChapter(bodyEl, ch, styleMode, streamMode, finalMetaText) {
     const PROFILES = {
-      normal: { thinkMs: 360, minChars: 5, maxChars: 11, tickMs: 24, blockPauseMs: 65, tableRowMs: 65 },
-      fast: { thinkMs: 180, minChars: 16, maxChars: 28, tickMs: 16, blockPauseMs: 28, tableRowMs: 30 },
-      slow: { thinkMs: 500, minChars: 2, maxChars: 5, tickMs: 34, blockPauseMs: 95, tableRowMs: 95 },
+      normal: { minChars: 5, maxChars: 11, tickMs: 24, blockPauseMs: 65, tableRowMs: 65 },
+      fast: { minChars: 16, maxChars: 28, tickMs: 16, blockPauseMs: 28, tableRowMs: 30 },
+      slow: { minChars: 2, maxChars: 5, tickMs: 34, blockPauseMs: 95, tableRowMs: 95 },
     };
     const profile = PROFILES[streamMode] || PROFILES.normal;
+    const baseThinkSec = Number(state.settings.claude_think_sec ?? 5.0);
+    const useThinking = baseThinkSec > 0 && styleMode !== "plain";
+    const thinkDurationMs = useThinking
+      ? Math.max(400, Math.round(baseThinkSec * 1000 * (0.75 + Math.random() * 0.5)))
+      : 0;
+    const thinkStartedAt = performance.now();
+    const thoughtLines = useThinking ? pickThinkingSteps() : [];
     const runId = ++state.stream.runId;
     state.stream.active = true;
 
     const tempDiv = document.createElement("div");
     renderClaudeFormattedBody(tempDiv, ch, styleMode);
 
+    const titleEl = el("chapter-title");
+    const metaEl = el("chapter-meta-text");
+    const metaPill = el("chapter-meta-pill");
+    const traceEl = el("thinking-trace-box");
+    const footerEl = el("chapter-nav-footer");
+
+    const fillAllThoughtLines = () => {
+      if (!traceEl) return;
+      traceEl.innerHTML = "";
+      for (const line of thoughtLines) {
+        const div = document.createElement("div");
+        div.className = "thinking-trace-line";
+        div.textContent = line;
+        traceEl.appendChild(div);
+      }
+    };
+
+    const stopThinkingPhase = () => {
+      if (state.stream.thinkInterval !== null) {
+        clearInterval(state.stream.thinkInterval);
+        state.stream.thinkInterval = null;
+      }
+      if (metaPill) metaPill.classList.remove("is-thinking", "trace-open");
+      if (traceEl) {
+        if (thoughtLines.length > 0 && traceEl.children.length < thoughtLines.length) {
+          fillAllThoughtLines();
+        }
+        traceEl.classList.add("hidden");
+      }
+    };
+
+    let thoughtDoneLabel = finalMetaText;
+
     state.stream.flush = () => {
+      stopThinkingPhase();
       el("chapter-title").textContent = ch.title;
       renderClaudeFormattedBody(bodyEl, ch, styleMode);
-      el("chapter-meta-text").textContent = finalMetaText;
+      metaEl.textContent = useThinking
+        ? formatThoughtLabel(performance.now() - thinkStartedAt)
+        : finalMetaText;
+      metaEl.title = finalMetaText;
       el("chapter-nav-footer").classList.remove("hidden");
       updateSeamlessHintVisibility();
       applySettingsToDom();
     };
 
-    const titleEl = el("chapter-title");
-    const metaEl = el("chapter-meta-text");
-    const footerEl = el("chapter-nav-footer");
     titleEl.textContent = "";
     bodyEl.innerHTML = "";
     footerEl.classList.add("hidden");
     el("stream-dot").classList.remove("hidden");
     el("btn-stream-skip").classList.remove("hidden");
-    metaEl.textContent = "Thinking…";
+    metaEl.title = finalMetaText;
+    metaEl.textContent = useThinking ? "Thinking… 0.0s" : finalMetaText;
+    if (metaPill) {
+      metaPill.classList.toggle("is-thinking", useThinking);
+      metaPill.classList.toggle("trace-open", thoughtLines.length > 0);
+    }
+    if (traceEl) {
+      traceEl.innerHTML = "";
+      traceEl.classList.toggle("hidden", thoughtLines.length === 0);
+    }
 
+    let appendedLines = 0;
+    const appendTraceStep = (elapsed) => {
+      if (!traceEl || !thoughtLines.length) return;
+      const n = thoughtLines.length;
+      const targetCount =
+        n <= 1
+          ? n
+          : Math.min(n, 1 + Math.floor((elapsed / Math.max(1, thinkDurationMs * 0.85)) * (n - 1)));
+      while (appendedLines < targetCount) {
+        const div = document.createElement("div");
+        div.className = "thinking-trace-line";
+        div.textContent = thoughtLines[appendedLines++];
+        traceEl.appendChild(div);
+      }
+    };
     const isCancelled = () => state.stream.runId !== runId;
+    if (useThinking) {
+      appendTraceStep(0);
+      state.stream.thinkInterval = setInterval(() => {
+        if (isCancelled()) {
+          clearInterval(state.stream.thinkInterval);
+          state.stream.thinkInterval = null;
+          return;
+        }
+        const elapsed = performance.now() - thinkStartedAt;
+        metaEl.textContent = `Thinking… ${(elapsed / 1000).toFixed(1)}s`;
+        appendTraceStep(elapsed);
+      }, 100);
+    }
+
     const schedule = (fn, delay) => {
       state.stream.timer = setTimeout(() => {
         state.stream.timer = null;
@@ -380,7 +533,7 @@
       cursor.remove();
       el("stream-dot").classList.add("hidden");
       el("btn-stream-skip").classList.add("hidden");
-      metaEl.textContent = finalMetaText;
+      metaEl.textContent = thoughtDoneLabel;
       footerEl.classList.remove("hidden");
       state.stream.active = false;
       state.stream.flush = null;
@@ -602,7 +755,11 @@
 
     const startStreamingTitle = () => {
       if (isCancelled()) return;
-      metaEl.textContent = ch.cached ? "Generating response…" : "Analyzing & streaming…";
+      stopThinkingPhase();
+      thoughtDoneLabel = useThinking
+        ? formatThoughtLabel(performance.now() - thinkStartedAt)
+        : finalMetaText;
+      metaEl.textContent = thoughtDoneLabel;
       const fullTitle = ch.title || "";
       if (!fullTitle) {
         runNextBlock();
@@ -627,7 +784,7 @@
       pumpTitle();
     };
 
-    schedule(startStreamingTitle, profile.thinkMs);
+    schedule(startStreamingTitle, thinkDurationMs);
   }
 
   function isAtReaderBottom(threshold = 24) {
@@ -821,7 +978,15 @@
       return;
     }
 
+    if (el("chapter-meta-pill")) {
+      el("chapter-meta-pill").classList.remove("is-thinking", "trace-open");
+    }
+    if (el("thinking-trace-box")) {
+      el("thinking-trace-box").classList.add("hidden");
+      el("thinking-trace-box").innerHTML = "";
+    }
     el("chapter-meta-text").textContent = finalMetaText;
+    el("chapter-meta-text").title = "";
     el("chapter-title").textContent = ch.title;
     renderClaudeFormattedBody(bodyEl, ch, styleMode);
     el("chapter-nav-footer").classList.remove("hidden");
@@ -1812,10 +1977,7 @@
     }
   }
 
-  function pickWorkPrompt(rawPrompt = "") {
-    if (state.settings.disguise_prompt === false) {
-      return rawPrompt;
-    }
+  function pickWorkPromptForce() {
     const pool =
       Array.isArray(state.disguise.prompts) && state.disguise.prompts.length > 0
         ? state.disguise.prompts
@@ -1827,6 +1989,97 @@
     }
     state.lastWorkPromptIdx = idx;
     return pool[idx];
+  }
+
+  function pickWorkPrompt(rawPrompt = "") {
+    if (state.settings.disguise_prompt === false) {
+      return rawPrompt;
+    }
+    return pickWorkPromptForce();
+  }
+
+  function cancelComposerAutoType() {
+    const cd = state.composerDisguise;
+    cd.autoRunId += 1;
+    if (cd.autoTimer !== null) {
+      clearTimeout(cd.autoTimer);
+      cd.autoTimer = null;
+    }
+    cd.autoTyping = false;
+    const box = document.querySelector(".composer-box");
+    if (box && !state.seamlessTyping) box.classList.remove("sim-typing");
+  }
+
+  function resetComposerDisguise() {
+    cancelComposerAutoType();
+    const cd = state.composerDisguise;
+    cd.target = "";
+    cd.pos = 0;
+    cd.bypass = false;
+  }
+
+  function isInputDisguiseActive() {
+    return (
+      state.settings.disguise_input !== false &&
+      !state.bossMode &&
+      Boolean(state.chapter) &&
+      !state.composerDisguise.bypass
+    );
+  }
+
+  function updateComposerPlaceholder() {
+    const inp = el("composer-input");
+    if (!inp) return;
+    inp.placeholder =
+      state.bossMode || state.settings.disguise_input !== false
+        ? "Type / for commands"
+        : "輸入「下一章」、「第N章」、貼上網址或 / 指令...";
+  }
+
+  function startComposerTabAutoType() {
+    if (state.bossMode || !state.chapter) return;
+    if (state.seamlessTyping) cancelSeamlessTyping(false);
+
+    const inp = el("composer-input");
+    const box = document.querySelector(".composer-box");
+    if (!inp) return;
+    const cd = state.composerDisguise;
+
+    if (cd.autoTyping) {
+      cancelComposerAutoType();
+      cd.pos = cd.target.length;
+      inp.value = cd.target;
+      return;
+    }
+
+    cd.bypass = false;
+    if (!cd.target || !inp.value || inp.value === cd.target || !cd.target.startsWith(inp.value)) {
+      cd.target = pickWorkPromptForce();
+      cd.pos = 0;
+      inp.value = "";
+    } else {
+      cd.pos = inp.value.length;
+    }
+
+    cd.autoTyping = true;
+    const runId = ++cd.autoRunId;
+    if (box) box.classList.add("sim-typing");
+
+    const step = () => {
+      if (cd.autoRunId !== runId) return;
+      if (cd.pos >= cd.target.length) {
+        cd.autoTimer = null;
+        cd.autoTyping = false;
+        if (box && !state.seamlessTyping) box.classList.remove("sim-typing");
+        return;
+      }
+      cd.pos += 1;
+      inp.value = cd.target.slice(0, cd.pos);
+      const delay = 24 + Math.floor(Math.random() * 25);
+      cd.autoTimer = setTimeout(step, delay);
+    };
+
+    step();
   }
 
   function getTocGroups() {
@@ -2092,8 +2345,11 @@
     clone.removeAttribute("id");
     clone.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
     clone
-      .querySelectorAll(".stream-dot, .stream-skip-btn, .claude-stream-cursor")
+      .querySelectorAll(".stream-dot, .stream-skip-btn, .claude-stream-cursor, .thinking-trace")
       .forEach((n) => n.remove());
+    clone
+      .querySelectorAll(".disclosure-pill")
+      .forEach((n) => n.classList.remove("is-thinking", "trace-open"));
     hist.appendChild(clone);
 
     while (hist.children.length > 8) {
@@ -2277,6 +2533,7 @@
     state.bossMode = Boolean(enabled);
     if (state.bossMode) {
       cancelSeamlessTyping(true);
+      resetComposerDisguise();
       cancelActiveStream(true);
     }
     el("reading-view").classList.toggle("hidden", state.bossMode);
@@ -2305,7 +2562,7 @@
       el("insp-diff-add").textContent = p.boss_diff_add || "+1,284";
       renderToc();
     } else {
-      el("composer-input").placeholder = "輸入「下一章」、「第N章」、貼上網址或 / 指令...";
+      updateComposerPlaceholder();
       const ch = state.chapter;
       const book = state.activeBook;
       const total = state.chapters.length;
@@ -2349,16 +2606,33 @@
   }
 
   async function handleComposerSubmit() {
+    cancelComposerAutoType();
     const inp = el("composer-input");
     const val = inp.value.trim();
+    const disguiseTarget = state.composerDisguise.target;
+    const wasBypassed = state.composerDisguise.bypass;
+    resetComposerDisguise();
     if (!val) return;
     inp.value = "";
+
+    if (!wasBypassed && disguiseTarget && (val === disguiseTarget || disguiseTarget.startsWith(val))) {
+      if (state.bossMode) setBossMode(false);
+      const bubbleText = val.length >= 6 ? val : disguiseTarget;
+      await goNextChapter(true, bubbleText);
+      return;
+    }
 
     const norm = val.replace(/[。！!？?，,\s]+$/g, "").trim();
     const low = norm.toLowerCase();
 
     if (low.startsWith("/")) {
-      if (low === "/next" || low === "/n") {
+      const mSlashJump = low.match(/^\/(\d+)$/);
+      const mSlashSearch = norm.match(/^\/(?:s|search)\s+(.+)$/i);
+      if (mSlashJump) {
+        await jumpToChapterNumber(Number(mSlashJump[1]));
+      } else if (mSlashSearch) {
+        await handleUrlOrSearch(mSlashSearch[1]);
+      } else if (low === "/next" || low === "/n") {
         state.lastUserPrompt = val;
         await goNextChapter(true);
       } else if (low === "/prev" || low === "/p") {
@@ -2395,6 +2669,12 @@
         renderChapter();
         renderToc();
         showToast(nextVal ? "已開啟左側目錄工作偽裝" : "已關閉左側目錄工作偽裝");
+      } else if (low === "/input-disguise") {
+        const nextVal = !(state.settings.disguise_input !== false);
+        await patchSettings({ disguise_input: nextVal });
+        resetComposerDisguise();
+        updateComposerPlaceholder();
+        showToast(nextVal ? "已開啟輸入框打字即時偽裝" : "已關閉輸入框打字即時偽裝");
       } else if (low === "/prefetch") {
         el("btn-toc-prefetch").click();
       } else if (low === "/import") {
@@ -2402,7 +2682,7 @@
       } else if (low === "/updates") {
         el("btn-check-updates").click();
       } else {
-        showToast("可用指令：/next, /prev, /reload, /toc, /books, /boss, /demo, /zh, /style, /stream, /toc-disguise, /prefetch, /import, /updates");
+        showToast("可用指令：/next, /prev, /reload, /<章號>, /s <關鍵字>, /toc, /books, /boss, /demo, /zh, /style, /stream, /toc-disguise, /input-disguise, /prefetch, /import, /updates");
       }
       return;
     }
@@ -2702,7 +2982,15 @@
       cancelActiveStream(true);
     });
     el("chapter-meta-pill").addEventListener("click", () => {
-      if (state.stream.active) cancelActiveStream(true);
+      if (state.stream.active) {
+        cancelActiveStream(true);
+        return;
+      }
+      const traceEl = el("thinking-trace-box");
+      if (traceEl && traceEl.children.length > 0) {
+        const nowHidden = traceEl.classList.toggle("hidden");
+        el("chapter-meta-pill").classList.toggle("trace-open", !nowHidden);
+      }
     });
 
     el("btn-prev-top").addEventListener("click", goPrevChapter);
@@ -2887,6 +3175,11 @@
         cancelActiveStream(true);
       }
     });
+    if (el("set-claude-think")) {
+      el("set-claude-think").addEventListener("input", (e) => {
+        patchSettings({ claude_think_sec: Number(e.target.value) });
+      });
+    }
     el("set-toc-disguise").addEventListener("change", async (e) => {
       await patchSettings({ toc_disguise: e.target.value === "true" });
       renderChapter();
@@ -2895,6 +3188,13 @@
     el("set-disguise-prompt").addEventListener("change", (e) => {
       patchSettings({ disguise_prompt: e.target.value === "true" });
     });
+    if (el("set-disguise-input")) {
+      el("set-disguise-input").addEventListener("change", (e) => {
+        patchSettings({ disguise_input: e.target.value === "true" });
+        resetComposerDisguise();
+        updateComposerPlaceholder();
+      });
+    }
     el("set-seamless-next").addEventListener("change", (e) => {
       patchSettings({ seamless_next: e.target.value === "true" });
       resetSeamlessPrime();
@@ -2963,12 +3263,80 @@
     el("composer-input").addEventListener("focus", () => {
       if (state.seamlessTyping) cancelSeamlessTyping(false);
     });
+    el("composer-input").addEventListener("paste", () => {
+      resetComposerDisguise();
+      state.composerDisguise.bypass = true;
+    });
+    el("composer-input").addEventListener("compositionstart", () => {
+      state.composerDisguise.composing = true;
+      cancelComposerAutoType();
+    });
+    el("composer-input").addEventListener("compositionend", () => {
+      const inp = el("composer-input");
+      const cd = state.composerDisguise;
+      cd.composing = false;
+      if (!isInputDisguiseActive()) return;
+      const v = inp.value.trim();
+      if (!v) return;
+      if (/^(?:\/|https?:\/\/|上一章|上章|前一章|第\s*\d+|跳)/i.test(v)) {
+        cd.bypass = true;
+      } else {
+        cd.target = pickWorkPromptForce();
+        cd.pos = cd.target.length;
+        inp.value = cd.target;
+      }
+    });
+    el("composer-input").addEventListener("input", () => {
+      if (el("composer-input").value === "" && !state.composerDisguise.composing) {
+        resetComposerDisguise();
+      }
+    });
     el("composer-input").addEventListener("keydown", (e) => {
       if (state.seamlessTyping) cancelSeamlessTyping(false);
-      if (e.key === "Enter") handleComposerSubmit();
+      const inp = el("composer-input");
+      const cd = state.composerDisguise;
+
+      if (e.key === "Tab" && !state.bossMode && state.chapter) {
+        e.preventDefault();
+        startComposerTabAutoType();
+        return;
+      }
+      if (e.key === "Enter") {
+        if (!cd.composing) handleComposerSubmit();
+        return;
+      }
+      if (cd.composing || e.ctrlKey || e.metaKey || e.altKey) {
+        return;
+      }
+      if (e.key === "Backspace") {
+        if (isInputDisguiseActive() && cd.target) {
+          e.preventDefault();
+          cancelComposerAutoType();
+          cd.pos = Math.max(0, cd.pos - 2);
+          inp.value = cd.target.slice(0, cd.pos);
+          if (cd.pos === 0) cd.target = "";
+        }
+        return;
+      }
+      if (e.key.length === 1) {
+        if (inp.value === "" && e.key === "/") {
+          cd.bypass = true;
+          return;
+        }
+        if (isInputDisguiseActive()) {
+          e.preventDefault();
+          cancelComposerAutoType();
+          if (!cd.target) {
+            cd.target = pickWorkPromptForce();
+            cd.pos = 0;
+          }
+          cd.pos = Math.min(cd.target.length, cd.pos + 2 + Math.floor(Math.random() * 3));
+          inp.value = cd.target.slice(0, cd.pos);
+        }
+      }
     });
     el("btn-composer-help").addEventListener("click", () => {
-      showToast("可直接輸入：下一章、上一章、第100章、重抓、書架、老闆鍵，或貼上網址", 4500);
+      showToast("盲打偽裝：隨便敲鍵或按 Tab 自動打出工作對話，Enter 送出下一章；以 / 開頭（如 /120、/s 書名、/boss）或貼網址可正常輸入", 5000);
     });
     el("btn-quick-zh").addEventListener("click", cycleZhMode);
 

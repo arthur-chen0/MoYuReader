@@ -114,8 +114,10 @@ class ReaderSettings:
     desktop_font: str = "claude-sans"
     claude_style: str = "rich"
     claude_stream: str = "normal"
+    claude_think_sec: float = 5.0
     toc_disguise: bool = False
     disguise_prompt: bool = True
+    disguise_input: bool = True
     seamless_next: bool = True
     left_sidebar_width: int = 268
     right_sidebar_width: int = 260
@@ -146,8 +148,10 @@ class ReaderSettings:
             self.claude_style = "rich"
         if self.claude_stream not in CLAUDE_STREAM_MODES:
             self.claude_stream = "normal"
+        self.claude_think_sec = round(max(0.0, min(30.0, float(self.claude_think_sec))), 1)
         self.toc_disguise = bool(self.toc_disguise)
         self.disguise_prompt = bool(self.disguise_prompt)
+        self.disguise_input = bool(self.disguise_input)
         self.seamless_next = bool(self.seamless_next)
         self.left_sidebar_width = max(180, min(480, int(self.left_sidebar_width)))
         self.right_sidebar_width = max(180, min(480, int(self.right_sidebar_width)))
@@ -178,8 +182,10 @@ class ReaderSettings:
             "desktop_font": data.get("desktop_font", "claude-sans"),
             "claude_style": data.get("claude_style", "rich"),
             "claude_stream": data.get("claude_stream", "normal"),
+            "claude_think_sec": data.get("claude_think_sec", 5.0),
             "toc_disguise": bool(data.get("toc_disguise", False)),
             "disguise_prompt": bool(data.get("disguise_prompt", True)),
+            "disguise_input": bool(data.get("disguise_input", True)),
             "seamless_next": bool(data.get("seamless_next", True)),
             "left_sidebar_width": data.get("left_sidebar_width", 268),
             "right_sidebar_width": data.get("right_sidebar_width", 260),
@@ -201,4 +207,8 @@ class ReaderSettings:
             known["line_height"] = float(known["line_height"])
         except (TypeError, ValueError):
             known["line_height"] = 1.72
+        try:
+            known["claude_think_sec"] = float(known["claude_think_sec"])
+        except (TypeError, ValueError):
+            known["claude_think_sec"] = 5.0
         return cls(**known)

@@ -208,11 +208,16 @@
               <div class="setting-group">
                 <label class="setting-label">章節顯示方式（模擬 Claude 回覆）</label>
                 <select class="side-select" id="set-claude-stream">
-                  <option value="normal">Claude 串流輸出（標準）</option>
-                  <option value="fast">Claude 串流輸出（快速）</option>
-                  <option value="slow">Claude 串流輸出（慢速沉浸）</option>
-                  <option value="off">一次全部顯示（關閉動畫）</option>
+                  <option value="normal">Claude 串流輸出（標準 · 含思考時間）</option>
+                  <option value="fast">Claude 串流輸出（快速 · 短思考）</option>
+                  <option value="slow">Claude 串流輸出（慢速沉浸 · 深度思考）</option>
+                  <option value="off">一次全部顯示（關閉思考與動畫）</option>
                 </select>
+              </div>
+
+              <div class="setting-group">
+                <label class="setting-label">回覆前思考時間 <span id="val-claude-think">5.0s</span></label>
+                <input type="range" id="set-claude-think" min="0" max="30" step="0.5" value="5.0" />
               </div>
 
               <div class="setting-group">
@@ -228,6 +233,14 @@
                 <select class="side-select" id="set-disguise-prompt">
                   <option value="true">開啟（換章自動改寫為工作提問語句）</option>
                   <option value="false">關閉（顯示原始輸入指令）</option>
+                </select>
+              </div>
+
+              <div class="setting-group">
+                <label class="setting-label">輸入框打字即時偽裝</label>
+                <select class="side-select" id="set-disguise-input">
+                  <option value="true">開啟（盲打任意鍵或按 Tab 自動打出工作對話）</option>
+                  <option value="false">關閉（正常輸入文字指令）</option>
                 </select>
               </div>
 
@@ -336,9 +349,10 @@
               <div class="disclosure-pill" id="chapter-meta-pill">
                 <span class="stream-dot hidden" id="stream-dot"></span>
                 <span id="chapter-meta-text">等待載入章節</span>
-                <span class="chevron-muted">›</span>
+                <span class="think-chevron chevron-muted" id="chapter-meta-chevron">›</span>
                 <button class="stream-skip-btn hidden" id="btn-stream-skip" type="button">立即顯示全文</button>
               </div>
+              <div class="thinking-trace hidden" id="thinking-trace-box" aria-live="polite"></div>
 
               <h1 class="chapter-heading" id="chapter-title">歡迎使用 MoYuReader</h1>
               <div class="chapter-body" id="chapter-body">
@@ -395,7 +409,7 @@
                 <input
                   id="composer-input"
                   type="text"
-                  placeholder="輸入「下一章」、「第N章」、貼上網址或 / 指令..."
+                  placeholder="Type / for commands"
                 />
                 <div class="composer-right-icons">
                   <button class="composer-ico-btn" id="btn-composer-send" type="button" title="送出 (Enter)">
