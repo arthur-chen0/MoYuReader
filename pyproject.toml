@@ -1,6 +1,6 @@
 [project]
 name = "novel-reader"
-version = "0.1.1"
+version = "0.1.2"
 description = "MoYuReader: Terminal & Claude-styled Chinese novel reader with scraping, ad stripping, and CJK typography"
 readme = "README.md"
 requires-python = ">=3.11"
