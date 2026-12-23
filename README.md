@@ -15,7 +15,7 @@
 
 ## 介面預覽
 
-### 桌面版 — Claude 偽裝閱讀模式（7 套隨機模板＋提問氣泡改寫＋無縫續讀）
+### 桌面版 — Claude 偽裝閱讀模式（16 套隨機模板＋思考任務清單＋即時打字偽裝）
 ![MoYuReader Claude 偽裝閱讀模式](docs/assets/desktop-camouflage.png)
 
 ### 桌面版 — 一鍵老闆鍵（`F12`）＋ 左側目錄專案偽裝
@@ -36,12 +36,13 @@
 - **終端機老闆鍵（`F12` / `Ctrl+B` / `Esc`）**：瞬間切換成模擬 `pytest` 測試、`Docker build` 或 `Uvicorn` API 伺服器的執行日誌畫面。
 
 ### 2. 仿 Claude 桌面應用程式版（`novel-reader-app`）
-- **原生無邊框深色三欄視窗**：透過 `pywebview` + Windows Edge WebView2 呈現，無黑色命令列視窗，支援四邊與四角拖曳縮放視窗。
-- **功能全集中左側欄**：章節目錄（過濾、**書內快取全文搜尋**與**背景預載 30 章**）、我的書架（收藏／**本地 `.txt` / `.epub` 匯入**／**全書架追更檢查**／刪除）、跨站搜尋／貼網址、完整排版與去廣告規則設定（**儲存後即時重洗當前章節**）全部整合在左側邊欄，且**左右側邊欄寬度皆可拖曳調整並自動記憶**。
-- **自然語言對話換章與工作氣泡改寫**：直接在下方對話框輸入「`下一章`」、「`上一章`」、「`第200章`」、「`重抓`」、「`繁體`」或貼上小說網址即可操作，並可將使用者對話氣泡自動改寫成隨機工程工作提問。
-- **章末無縫續讀下一章**：閱讀滾動到底部後，再向下滾動一次或直接按 `Space` 即可無縫接續下一章串流（串流中按 `Space` 也可立即顯示全文）。
-- **7 套每章隨機不重複偽裝模板 + Claude 串流輸出**：完整保留 100% 小說正文與順序，切換章節時會從 **7 套視覺模板**（進度報告、根因狀態表+程式碼補丁、程式邏輯導讀、規格路徑表、Git Diff+引用回覆、Tool 執行軌跡、狀態轉換矩陣）隨機抽選不重複，並搭配思考呼吸燈與橘色游標**逐段串流顯示**（支援標準／快速／慢速／關閉與「立即顯示全文」）。
-- **左側目錄偽裝 + 多組隨機老闆鍵（`F12` / `Esc` / 頂部 `</>` 鈕）**：支援一鍵將左側章節目錄偽裝成專案對話清單（Hover 才顯示真實章節名），`F12` 每次也會從多組技術除錯對話隨機挑選並搭配右側 `Environment / Connectors / Changes` 面板。
+- **原生無邊框深色三欄視窗**：透過 `pywebview` + Windows Edge WebView2 呈現，無黑色命令列視窗，支援四邊與四角拖曳縮放視窗，並已啟用 `text_select=True` 可直接**反白選取與 `Ctrl+C` 複製文章內文**。
+- **對齊 Claude Desktop 左側欄**：頂部還原 `[≡] [◫] [<] [>]` ＋ `[💬 | </>]`，導覽列為 `+ New`、`Search`、`Projects Beta`、`Artifacts`、`On-call`、`Plugins`、`⋯ More`（點擊展開離線示範、目錄偽裝、預載 30 章、更新目錄抽屜），搭配 `Pinned` / `Recents` 分區與左下金黃頭像＋裝置快捷鈕（左右側邊欄寬度皆可拖曳調整並自動記憶）。
+- **輸入框打字即時偽裝（盲打 + `Tab` 自動補字）**：預設提示字偽裝為 `Type / for commands`；英文輸入法下在輸入框隨便敲任意鍵會逐段長出工作對話，按 `Tab` 可自動打完整句，送出後對話泡泡完全一致。空白時先打 `/`（如 `/120`、`/s 書名`、`/input-disguise`）或直接貼上網址則自動恢復正常輸入。
+- **多輪向下無縫續讀**：滾到底部後再向下滾動一次或按 `Space` 會模擬打字送出對話並**直接向下接續下一章**（保留最近 8 輪歷史紀錄，不刷新整個畫面；串流中按 `Space` 可立即顯示全文）。
+- **16 套每章隨機不重複偽裝模板**：完整保留 100% 小說正文與順序，每章隨機抽選不重複，涵蓋：進度報告、根因狀態表＋補丁、程式邏輯導讀、規格路徑表、Git Diff＋引用回覆、Tool 執行軌跡、狀態轉換矩陣、**MCP 工單查詢結果卡**、**Bash 終端機輸出卡**、**PR 檔案異動與 `P1`/`P2`/`Nit` 審查清單**、**ASCII 系統流程圖**、**Claude Artifact 文件卡**、**4 欄效能 KPI 指標卡**、**垂直事件時間軸**、**語法高亮 JSON 封包卡**、**Option A/B 雙欄方案比較卡**。
+- **Claude Code 思考任務清單＋獨立 `0–30s` 思考時間滑桿**：回覆前支援開場說明、圓角深色步驟清單卡片（實心灰圓勾勾 / 白環進行中 / 虛線待執行）與底部 3 顆錯開閃爍暖橘點狀態列（如 `Loading tools ... 11s ›`），預設思考時間 `5.0s`（含自然隨機浮動），可於左側 `Plugins` 設定滑桿自由調整 `0–30s`，結束後自動收合為 `Thought for Xs ›`（點擊可再展開）。
+- **左側目錄偽裝 + 多組隨機老闆鍵（`F12` / `Esc` / `On-call` / `</>`）**：支援一鍵將左側章節目錄偽裝成專案對話清單（Hover 才顯示真實章節名），`F12` 每次會從多組技術除錯對話隨機挑選並搭配右側 `Environment / Connectors / Changes` 面板。
 
 ---
 
@@ -150,21 +151,23 @@ uv run moyu-reader-app "https://www.novel543.com/0205713425/"
 
 | 輸入內容 | 動作 |
 | --- | --- |
-| `下一章` / `繼續` / `/next` / `n` | 前往下一章 |
+| 盲打任意鍵 / `Tab` + `Enter` | **打字即時偽裝**：盲打或按 `Tab` 自動打出工作對話，按 `Enter` 直接向下接續下一章 |
+| `下一章` / `繼續` / `/next` / `n` | 向下無縫接續下一章（保留多輪歷史對話） |
 | `上一章` / `前一章` / `/prev` / `p` | 返回上一章 |
-| `第200章` / `跳到150` / `ch 12` | 跳轉至指定章節 |
-| `報告模式` / `輕度偽裝` / `純淨模式` / `/style` | 切換 7 套隨機偽裝模板（報告風）／輕度風／純淨小說排版 |
-| `開啟串流` / `快速串流` / `慢速串流` / `關閉串流` / `/stream` | 切換切章模擬 Claude 逐字串流輸出速度或關閉動畫 |
-| `/toc-disguise`（或目錄右上 `🕶` 鈕） | 開關左側章節目錄與書名的工作對話偽裝 |
-| `/prefetch`（或目錄右上 `⬇30` 鈕） | 背景預載接下來 30 章進本地快取（可隨時取消） |
+| `第200章` / `跳到150` / `/120` / `ch 12` | 跳轉至指定章節（`/120` 適用於偽裝輸入模式） |
+| `/s <關鍵字>` / `http(s)://...` | 搜尋書名關鍵字或直接爬取小說網址（`Ctrl+V` 貼上自動解除打字偽裝） |
+| `報告模式` / `輕度偽裝` / `純淨模式` / `/style` | 切換 **16 套隨機偽裝模板**（報告風）／輕度風／純淨小說排版 |
+| `開啟串流` / `快速串流` / `慢速串流` / `關閉串流` / `/stream` | 切換串流輸出速度；思考秒數可另於左側 `Plugins` 滑桿自由調整 **`0–30s`** |
+| `/input-disguise` | 開關輸入框打字即時偽裝（亦可於 `Plugins` 設定） |
+| `/toc-disguise`（或 `More` 抽屜／左下裝置圖示） | 開關左側章節目錄與書名的工作對話偽裝 |
+| `/prefetch`（或 `More` 抽屜） | 背景預載接下來 30 章進本地快取（可隨時取消） |
 | `/import` / `/updates` | 匯入本地 `.txt`/`.epub` 小說，或檢查全部書架更新 |
 | `繁體` / `簡體` / `原文` / `/zh` | 切換 OpenCC 繁簡轉換 |
 | `重抓` / `更新目錄` | 重新抓取本章節／同步最新目錄 |
 | `目錄` / `書架` / `設定` | 切換左側對應功能面板 |
-| `老闆鍵` / `摸魚` / `/boss`（或 `F12` / `Esc`） | 一鍵切換技術除錯偽裝畫面 |
-| `http(s)://...` 或 `書名關鍵字` | 直接爬取該網址或進行站內搜尋 |
+| `老闆鍵` / `摸魚` / `/boss`（或 `F12` / `Esc` / `On-call`） | 一鍵切換技術除錯偽裝畫面 |
 
-- **無焦點單鍵**：閱讀時可直接按 `→`/`n` 下一章、`←`/`p` 上一章、`Space` 向下翻頁（到底後自動續讀下一章，串流中則立即補齊全文）、`r` 重抓、`Ctrl+K` 或 `/` 聚焦下方輸入框。
+- **無焦點單鍵**：閱讀時可直接按 `→`/`n` 下一章、`←`/`p` 上一章、`Space` 向下翻頁（到底後自動模擬輸入並續讀下一章，串流中則立即補齊全文）、`r` 重抓、`Ctrl+K` 或 `/` 聚焦下方輸入框（`Ctrl+C` / `Ctrl+A` 等系統組合鍵正常保留，可直接反白複製文章）。
 - **視窗與欄寬調整**：拖曳左右側欄分隔線可自由縮放寬度（雙擊重設）；拖曳視窗四邊與四角可任意調整視窗尺寸。
 
 ---
@@ -188,14 +191,16 @@ uv run moyu-reader-app "https://www.novel543.com/0205713425/"
 
 | 欄位 | 用途說明 |
 | --- | --- |
-| `avatar` / `user_name` / `org_name` | 左下角頭像縮寫、使用者名稱與組織名稱 |
+| `avatar` / `user_name` / `org_name` | 左下角單字頭像、使用者名稱與組織名稱 |
+| `pinned_label` | 左側欄偽裝模式下 `Pinned` 區塊顯示的置頂工作項名稱 |
 | `repo_name` / `repo_path` / `branch_name` | 右側 `Environment` 與底部狀態列的預設專案名稱、路徑提示與分支名稱 |
 | `connectors` | 右側 `Connectors` 三個連線項目名稱陣列（最多 3 項） |
 | `boss_title` / `boss_diff_add` | 老闆鍵模式頂部標題與右側 `Changes` 新增行數顯示 |
-| `headings` / `tickets` / `chips` / `lead_prefixes` / `outros` | Claude 報告風排版隨機穿插的小標、工單代號、狀態標籤、開頭導語與結尾追問 |
+| `thinking_actions` / `thinking_steps` | 自訂思考狀態列文字（如 `Loading tools ...`）與任務清單卡片內容（支援純字串陣列或 `{ "intro", "steps" }` 物件） |
+| `headings` / `tickets` / `chips` / `lead_prefixes` / `outros` | Claude 報告風排版（`jira-report`）隨機穿插的小標、工單代號、狀態標籤、開頭導語與結尾追問 |
 | `tables` | 報告風內嵌 Markdown 假表格陣列（每項含 `headers` 與 `rows`） |
-| `template_packs` | 覆寫其餘 6 套隨機模板（`root-cause`、`code-walkthrough`、`spec-table`、`review-diff`、`tool-trace`、`status-matrix`）的假程式碼／Diff／表格／日誌內容 |
-| `prompts` | 自訂換章時提問氣泡改寫的工作語句陣列 |
+| `template_packs` | 覆寫其餘 **15 套**隨機模板（`root-cause`、`code-walkthrough`、`spec-table`、`review-diff`、`tool-trace`、`status-matrix`、`mcp-jira-cards`、`terminal-log`、`pr-checklist`、`arch-diagram`、`artifact-doc`、`metrics-kpi`、`timeline-incident`、`json-payload`、`decision-matrix`）的卡片／終端機／流程圖／JSON／表格／日誌內容（合計 **16 套**） |
+| `prompts` | 自訂換章、盲打與 `Tab` 自動補字時使用的工作對話陣列 |
 | `toc_groups` | 自訂左側目錄偽裝時的專案分組與假對話標題陣列（每項含 `group` 與 `items`） |
 | `boss_view` / `boss_views` | 老闆鍵除錯對話結構（可設定陣列讓每次 `F12` 隨機切換，支援 `**粗體**` 與 `` `行內程式碼` ``） |
 
@@ -203,15 +208,30 @@ uv run moyu-reader-app "https://www.novel543.com/0205713425/"
 
 ```json
 {
-  "avatar": "ME",
+  "avatar": "D",
   "user_name": "My Name",
-  "org_name": "- My Team Workspace",
+  "org_name": "· My Team Workspace",
+  "pinned_label": "Ask Workspace",
   "repo_name": "my-service-repo",
   "repo_path": "· ~/projects/my-service",
   "branch_name": "main",
   "boss_title": "版號與功能確認",
   "boss_diff_add": "+1,284",
   "connectors": ["Issue Tracker MCP", "CI Pipeline", "Metrics Hub"],
+  "thinking_actions": [
+    "Loading tools  Issue Tracker MCP: Get Wiki content",
+    "Running a command"
+  ],
+  "thinking_steps": [
+    {
+      "intro": "先檢查目前工作區分支與相關紀錄。",
+      "steps": [
+        "Inspect workspace status",
+        "Compare recent changes",
+        "Prepare summary checklist"
+      ]
+    }
+  ],
   "headings": ["新回報項目", "待處理任務（Sprint 12）", "本週其他進展"],
   "tickets": ["PROJ-101", "API-204", "CORE-308"],
   "chips": ["v2.4.1", "Ready for Review", "CACHE_POLICY"],

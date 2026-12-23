@@ -550,7 +550,7 @@
     <div class="nav-inner">
       <div class="brand">
         <span>MoYuReader</span>
-        <span class="brand-badge">v0.1.0</span>
+        <span class="brand-badge">v0.1.1</span>
       </div>
       <nav class="nav-links">
         <a href="#overview">雙版本特色</a>
@@ -575,9 +575,9 @@
       <div class="tag-row">
         <span class="tag">Textual 終端機滿版 TUI</span>
         <span class="tag">pywebview 仿 Claude 桌面版</span>
-        <span class="tag">DOM + 正則多層去廣告</span>
-        <span class="tag">Claude 報告風偽裝排版</span>
-        <span class="tag">自然語言對話換章</span>
+        <span class="tag">16 套隨機偽裝模板</span>
+        <span class="tag">Claude 思考任務清單 (0–30s)</span>
+        <span class="tag">盲打 &amp; Tab 輸入即時偽裝</span>
         <span class="tag">OpenCC 繁簡即時轉換</span>
       </div>
     </section>
@@ -598,12 +598,12 @@
         </div>
         <div class="card">
           <h3>仿 Claude 桌面版（<code>moyu-reader-app</code>）</h3>
-          <p class="muted">模擬 Claude Desktop 深色三欄介面，所有功能集中於左側欄。</p>
+          <p class="muted">1:1 對齊 Claude Desktop 深色三欄介面，並支援反白複製與本機個人化偽裝。</p>
           <ul>
-            <li><strong>7 套隨機偽裝模板＋串流輸出</strong>：切章隨機套用報告/Diff/Code/狀態表等模板，支援逐段串流顯示</li>
-            <li><strong>全方位防露餡</strong>：左側目錄可偽裝成專案群組、輸入「下一章」氣泡自動改寫成工作提問</li>
-            <li><strong>離線與書架效率</strong>：支援本地 TXT/EPUB 匯入、背景預載 30 章、全部追更、書內快取搜尋</li>
-            <li><strong>章末無縫續讀＋多組隨機 F12 老闆鍵</strong>：滾到底再滾或按 Space 接下一章；F12 隨機切換除錯對話</li>
+            <li><strong>16 套隨機偽裝模板＋MCP／KPI／流程圖</strong>：每章隨機不重複，含 Jira MCP 卡、終端機輸出、PR 審查、ASCII 流程圖、Artifact 卡、KPI 指標卡、時間軸、JSON 封包與雙欄比較</li>
+            <li><strong>Claude Code 思考任務清單（0–30s 可調）</strong>：含開場說明、圓角步驟清單（實心灰圓勾勾 / 白環 / 虛線）與 3 顆暖橘點狀態列</li>
+            <li><strong>輸入框即時打字偽裝</strong>：盲打任意鍵或按 <code>Tab</code> 自動打出工作對話，提示字為 <code>Type / for commands</code>；打 <code>/</code> 或貼網址即恢復正常輸入</li>
+            <li><strong>左側欄對齊 Claude Desktop＋無縫多輪續讀</strong>：<code>New / Search / Projects Beta / Artifacts / On-call / Plugins / More</code>，滾到底直接向下接續下一章並支援反白 <code>Ctrl+C</code> 複製</li>
           </ul>
         </div>
       </div>
@@ -622,8 +622,9 @@
       <!-- Tab 1: Claude Desktop Simulator -->
       <div id="sim-claude">
         <div class="mode-switch-bar">
-          <button class="btn-pill active" data-cl-style="rich" type="button">Claude 偽裝風（7 套隨機模板）</button>
+          <button class="btn-pill active" data-cl-style="rich" type="button">Claude 偽裝風（16 套隨機模板）</button>
           <button class="btn-pill" id="btn-sim-next-tpl" type="button">🎲 切換模板預覽</button>
+          <button class="btn-pill" data-cl-style="thinking" type="button">🧠 模擬思考清單</button>
           <button class="btn-pill" data-cl-style="plain" type="button">純淨小說排版</button>
           <button class="btn-pill" data-cl-style="boss" type="button">老闆鍵偽裝畫面 (F12)</button>
         </div>
@@ -632,6 +633,7 @@
           <div class="claude-topbar">
             <div class="claude-top-left">
               <span>☰</span>
+              <span>◫</span>
               <span>‹</span>
               <span>›</span>
               <span style="background:#2b2b29;color:#e8e6e3;padding:2px 8px;border-radius:5px;">閱讀 / &lt;/&gt;</span>
@@ -647,11 +649,14 @@
 
           <div class="claude-workspace">
             <aside class="claude-side">
-              <div class="cl-nav-item active">☰ 章節目錄</div>
-              <div class="cl-nav-item">◫ 我的書架</div>
-              <div class="cl-nav-item">⌕ 搜尋 / 開啟網址</div>
-              <div class="cl-nav-item">⚙ 排版與設定</div>
-              <div class="cl-toc-title">星海漫遊記 (3)</div>
+              <div class="cl-nav-item">+ New</div>
+              <div class="cl-nav-item">⌕ Search</div>
+              <div class="cl-nav-item">◫ Projects <span style="font-size:10px;background:#292926;border:1px solid #353531;border-radius:999px;padding:0 5px;color:#a8a69f;">Beta</span></div>
+              <div class="cl-nav-item active">◰ Artifacts</div>
+              <div class="cl-nav-item">⍾ On-call</div>
+              <div class="cl-nav-item">⚿ Plugins</div>
+              <div class="cl-nav-item">⋯ More</div>
+              <div class="cl-toc-title">Recents ⌄</div>
               <div class="cl-toc-row active" id="sim-toc-0">第1章 星海初醒</div>
               <div class="cl-toc-row" id="sim-toc-1">第2章 舊城書店的密室</div>
               <div class="cl-toc-row" id="sim-toc-2">第3章 午夜鐘聲與星圖</div>
@@ -663,7 +668,7 @@
               <div class="claude-composer-mock">
                 <div class="claude-input-box">
                   <span style="color:#8f8d88;">+</span>
-                  <input id="sim-cl-input" type="text" placeholder="試著輸入：下一章、上一章、純淨模式、報告模式..." />
+                  <input id="sim-cl-input" type="text" placeholder="Type / for commands (試按 Tab 自動打字或輸入 下一章)" />
                   <button class="copy-btn" id="sim-cl-send" type="button">送出</button>
                 </div>
                 <div class="claude-meta-foot">
@@ -847,36 +852,34 @@ uv run moyu-reader-app --demo</pre>
           <h3>個人化本地偽裝（<code>disguise.json</code>，不上傳 GitHub）</h3>
           <ul>
             <li><strong>存放位置：</strong><code>~/.novel-reader/disguise.json</code>（Windows 為 <code>C:\Users\&lt;你的帳號&gt;\.novel-reader\disguise.json</code>），位於 Git 倉庫外且已列入 <code>.gitignore</code>，推送 GitHub 時不會外洩。</li>
-            <li><strong>可覆寫項目：</strong>可只填寫需要的欄位，包含帳號（<code>avatar</code> / <code>user_name</code> / <code>org_name</code>）、右側環境與連線（<code>repo_name</code> / <code>repo_path</code> / <code>branch_name</code> / <code>connectors</code>）、7 套隨機模板內容（<code>headings</code> / <code>tickets</code> / <code>tables</code> / <code>template_packs</code>）、左側目錄與提問語句偽裝（<code>toc_groups</code> / <code>prompts</code>）及多組隨機老闆鍵對話（<code>boss_views</code>）。</li>
+            <li><strong>可覆寫項目：</strong>可只填寫需要的欄位，包含帳號與置頂（<code>avatar</code> / <code>user_name</code> / <code>org_name</code> / <code>pinned_label</code>）、右側環境與連線（<code>repo_name</code> / <code>repo_path</code> / <code>branch_name</code> / <code>connectors</code>）、思考任務清單（<code>thinking_actions</code> / <code>thinking_steps</code>）、<strong>16 套隨機模板內容</strong>（<code>headings</code> / <code>tickets</code> / <code>tables</code> / <code>template_packs</code>）、左側目錄與盲打/氣泡語句（<code>toc_groups</code> / <code>prompts</code>）及多組隨機老闆鍵對話（<code>boss_views</code>）。</li>
             <li><strong>生效與備份：</strong>編輯後重開桌面版立即套用；未建立或格式錯誤會安全退回泛用預設值。換機時直接複製該檔即可。</li>
           </ul>
         </div>
         <div class="cmd-card">
           <div class="cmd-label">
             <span>個人偽裝範本（~/.novel-reader/disguise.json）</span>
-            <button class="copy-btn" data-copy='{&#10;  "avatar": "ME",&#10;  "user_name": "My Name",&#10;  "org_name": "- My Team Workspace",&#10;  "repo_name": "my-service-repo",&#10;  "repo_path": "· ~/projects/my-service",&#10;  "branch_name": "main",&#10;  "boss_title": "版號與功能確認",&#10;  "boss_diff_add": "+1,284",&#10;  "connectors": ["Issue Tracker MCP", "CI Pipeline", "Metrics Hub"],&#10;  "tickets": ["PROJ-101", "API-204", "CORE-308"],&#10;  "tables": [&#10;    {&#10;      "headers": ["服務模組", "張數", "完成", "重點"],&#10;      "rows": [["Core Engine", "12", "4", "快取重構中"]]&#10;    }&#10;  ],&#10;  "boss_view": {&#10;    "bullets": ["檢查 `PROJ-101` 與 `sync_job.py` 狀態"],&#10;    "prompt": "需要幫忙補充留言嗎？ ›",&#10;    "user_reply": "我自己跟他說"&#10;  }&#10;}'>複製範本</button>
+            <button class="copy-btn" data-copy='{&#10;  "avatar": "D",&#10;  "user_name": "My Name",&#10;  "org_name": "· My Team Workspace",&#10;  "pinned_label": "Ask Workspace",&#10;  "repo_name": "my-service-repo",&#10;  "repo_path": "· ~/projects/my-service",&#10;  "branch_name": "main",&#10;  "connectors": ["Issue Tracker MCP", "CI Pipeline", "Metrics Hub"],&#10;  "thinking_actions": ["Loading tools  Issue Tracker MCP: Get Wiki content"],&#10;  "thinking_steps": [{"intro": "先確認相關紀錄與分支狀態。", "steps": ["Inspect workspace", "Compare diffs", "Prepare report"]}],&#10;  "tickets": ["PROJ-101", "API-204", "CORE-308"],&#10;  "template_packs": { "metrics-kpi": { "kpis": [{"label": "p95 Latency", "value": "42 ms", "delta": "▼ 18%", "tone": "ok"}] } }&#10;}'>複製範本</button>
           </div>
           <pre>{
-  "avatar": "ME",
+  "avatar": "D",
   "user_name": "My Name",
-  "org_name": "- My Team Workspace",
+  "org_name": "· My Team Workspace",
+  "pinned_label": "Ask Workspace",
   "repo_name": "my-service-repo",
   "repo_path": "· ~/projects/my-service",
   "branch_name": "main",
-  "boss_title": "版號與功能確認",
-  "boss_diff_add": "+1,284",
   "connectors": ["Issue Tracker MCP", "CI Pipeline", "Metrics Hub"],
-  "tickets": ["PROJ-101", "API-204", "CORE-308"],
-  "tables": [
+  "thinking_actions": ["Loading tools  Issue Tracker MCP: Get Wiki content"],
+  "thinking_steps": [
     {
-      "headers": ["服務模組", "張數", "完成", "重點"],
-      "rows": [["Core Engine", "12", "4", "快取重構中"]]
+      "intro": "先確認相關紀錄與分支狀態。",
+      "steps": ["Inspect workspace", "Compare diffs", "Prepare report"]
     }
   ],
-  "boss_view": {
-    "bullets": ["檢查 `PROJ-101` 與 `sync_job.py` 狀態"],
-    "prompt": "需要幫忙補充留言嗎？ ›",
-    "user_reply": "我自己跟他說"
+  "tickets": ["PROJ-101", "API-204", "CORE-308"],
+  "template_packs": {
+    "metrics-kpi": { "kpis": [{ "label": "p95 Latency", "value": "42 ms", "delta": "▼ 18%", "tone": "ok" }] }
   }
 }</pre>
         </div>
@@ -911,17 +914,21 @@ uv run moyu-reader-app --demo</pre>
 
   <script>
     const SHORTCUTS = [
-      { keys: ["下一章", "繼續", "/next"], desc: "桌面版底部對話框輸入後直接切換下一章並顯示對話氣泡", cat: "chat", label: "桌面對話指令" },
+      { keys: ["盲打任意鍵", "Tab + Enter"], desc: "桌面版輸入框即時打字偽裝，自動打出工作對話並接續下一章", cat: "chat", label: "桌面對話指令" },
+      { keys: ["下一章", "繼續", "/next"], desc: "桌面版向下無縫接續下一章（保留多輪歷史對話）", cat: "chat", label: "桌面對話指令" },
       { keys: ["上一章", "前一章", "/prev"], desc: "桌面版返回上一章", cat: "chat", label: "桌面對話指令" },
-      { keys: ["第200章", "跳到150", "ch 12"], desc: "依章節標題或順序直接跳轉至指定章節", cat: "chat", label: "桌面對話指令" },
-      { keys: ["報告模式", "輕度偽裝", "純淨模式", "/style"], desc: "切換 Claude 報告風（假表格+條列）／輕度風／純淨小說排版", cat: "chat", label: "桌面對話指令" },
-      { keys: ["繁體", "簡體", "原文", "/zh"], desc: "即時切換 OpenCC 繁簡轉換模式", cat: "chat", label: "桌面對話指令" },
-      { keys: ["j / ↓", "k / ↑", "Space", "b"], desc: "TUI 向下／向上捲動與翻頁", cat: "scroll", label: "閱讀與章節" },
+      { keys: ["第200章", "/120", "/s 關鍵字"], desc: "跳轉指定章節或搜尋書名（空白時以 / 開頭可恢復正常輸入）", cat: "chat", label: "桌面對話指令" },
+      { keys: ["報告模式", "純淨模式", "/style"], desc: "切換 16 套隨機偽裝模板／輕度風／純淨小說排版", cat: "chat", label: "桌面對話指令" },
+      { keys: ["/input-disguise", "/toc-disguise"], desc: "開關輸入框打字偽裝與左側章節目錄專案偽裝", cat: "chat", label: "桌面對話指令" },
+      { keys: ["/stream", "0–30s 滑桿"], desc: "切換串流輸出速度；於 Plugins 設定頁自由調整回覆前思考秒數", cat: "style", label: "排版與外觀" },
+      { keys: ["/prefetch", "/import", "/updates"], desc: "背景預載 30 章、匯入本地 TXT/EPUB、檢查全部書架追更", cat: "library", label: "書架與搜尋" },
+      { keys: ["繁體", "簡體", "原文", "/zh"], desc: "即時切換 OpenCC 繁簡轉換模式", cat: "style", label: "排版與外觀" },
+      { keys: ["Ctrl+C", "反白選取"], desc: "桌面版已啟用 text_select，可直接選取複製文章內文", cat: "scroll", label: "閱讀與章節" },
+      { keys: ["j / ↓", "k / ↑", "Space", "b"], desc: "TUI 向下／向上捲動與翻頁（桌面版到底後按 Space 無縫續讀）", cat: "scroll", label: "閱讀與章節" },
       { keys: ["n / →", "p / ←", "r"], desc: "下一章、上一章、略過快取重抓本章", cat: "scroll", label: "閱讀與章節" },
-      { keys: ["t"], desc: "TUI 開關左側章節目錄側邊欄（支援過濾）", cat: "scroll", label: "閱讀與章節" },
-      { keys: ["l", "s"], desc: "TUI 開啟書架（d 刪除 / u 更新目錄）與搜尋面板", cat: "library", label: "書架與搜尋" },
+      { keys: ["t", "l", "s"], desc: "TUI 開關目錄、書架與跨站搜尋面板", cat: "library", label: "書架與搜尋" },
       { keys: ["o", "[", "]", "c", "m"], desc: "TUI 開啟設定視窗、調整行寬、切換繁簡與配色主題", cat: "style", label: "排版與外觀" },
-      { keys: ["F12", "Ctrl+B", "Esc"], desc: "一鍵切換老闆鍵偽裝畫面（TUI 日誌 / 桌面技術對話）", cat: "boss", label: "老闆鍵" },
+      { keys: ["F12", "Ctrl+B", "Esc"], desc: "一鍵切換老闆鍵偽裝畫面（TUI 日誌 / 桌面隨機除錯對話）", cat: "boss", label: "老闆鍵" },
       { keys: ["q"], desc: "TUI 儲存進度並離開", cat: "boss", label: "老闆鍵" }
     ];
 
@@ -1013,6 +1020,24 @@ uv run moyu-reader-app --demo</pre>
         ? `<div class="claude-user-echo"><div class="claude-bubble">${simUserPrompt}</div></div>`
         : "";
 
+      if (simClStyle === "thinking") {
+        body.innerHTML = `
+          <div class="claude-user-echo"><div class="claude-bubble">${simUserPrompt || "幫我確認目前進度並整理"}</div></div>
+          <p style="margin:2px 0 10px;color:#e8e6e1;">本機工作區沒有對應分支，我先改查團隊 Wiki 與近期變更紀錄，確認目前的選項與影響範圍。</p>
+          <div style="background:#181817;border:1px solid #2b2b28;border-radius:11px;padding:12px 15px;display:flex;flex-direction:column;gap:9px;font-size:13px;margin-bottom:12px;">
+            <div style="display:flex;align-items:center;gap:10px;color:#8f8d88;"><span style="width:14px;height:14px;border-radius:50%;background:#9e9c96;color:#181817;display:inline-flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;">✓</span>Read design notes and release spec</div>
+            <div style="display:flex;align-items:center;gap:10px;color:#f2f0eb;font-weight:500;"><span style="width:14px;height:14px;border-radius:50%;border:1.6px solid #d6d4ce;display:inline-block;"></span>Compare requests with current service logic</div>
+            <div style="display:flex;align-items:center;gap:10px;color:#9e9c96;"><span style="width:14px;height:14px;border-radius:50%;border:1.4px dashed #7a7872;display:inline-block;"></span>Update tracking list with affected modules</div>
+          </div>
+          <div style="font-size:12.5px;color:#a8a69f;display:flex;align-items:center;gap:8px;">
+            <span style="color:#d97757;letter-spacing:2px;font-size:11px;">•••</span>
+            <span>Loading tools &nbsp;Issue Tracker MCP: Get Wiki content</span>
+            <span style="color:#8f8d88;">11s ›</span>
+          </div>
+        `;
+        return;
+      }
+
       if (simClStyle === "plain") {
         body.innerHTML =
           echoHtml +
@@ -1021,7 +1046,76 @@ uv run moyu-reader-app --demo</pre>
         return;
       }
 
-      const tplKind = simTplIdx % 4;
+      const tplKind = simTplIdx % 8;
+      if (tplKind === 4) {
+        body.innerHTML = `
+          ${echoHtml}
+          <div style="font-weight:700;font-size:15px;margin-bottom:8px;">${ch.title}</div>
+          <div style="background:#1a1a19;border:1px solid #2d2d2a;border-radius:10px;overflow:hidden;margin-bottom:10px;font-size:12px;">
+            <div style="padding:8px 12px;border-bottom:1px solid #262623;color:#e6e4de;">▲ Search issues using query <span style="color:#8f8d88;">· Issue Tracker MCP</span></div>
+            <div style="padding:9px 12px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 6px;background:#161615;border:1px solid #2b2b28;border-radius:7px;">
+                <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">CORE-112 &nbsp;[Service][v2.4.1] Active counter jumping on reconnect...</span>
+                <span style="background:rgba(38,132,255,0.14);border:1px solid rgba(59,130,246,0.45);color:#7cc0ff;padding:0 6px;border-radius:5px;font-size:10.5px;white-space:nowrap;">In Progress</span>
+              </div>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 6px 2px;">
+                <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">API-208 &nbsp;Batch config dialog flow review</span>
+                <span style="background:#bfe870;color:#1b2810;padding:0 6px;border-radius:5px;font-size:10.5px;font-weight:700;white-space:nowrap;">CLOSED</span>
+              </div>
+            </div>
+          </div>
+          <p>${ch.paras[0]} ${ch.paras[1]}</p>
+          <p>${ch.paras[2]} ${ch.paras[3]}</p>
+        `;
+        return;
+      }
+      if (tplKind === 5) {
+        body.innerHTML = `
+          ${echoHtml}
+          <div style="font-weight:700;font-size:15px;margin-bottom:8px;">${ch.title}</div>
+          <div style="background:#141413;border:1px solid #2d2d2a;border-radius:9px;overflow:hidden;margin-bottom:10px;font-family:var(--mono);font-size:11.5px;">
+            <div style="display:flex;justify-content:space-between;padding:6px 11px;background:#1b1b1a;border-bottom:1px solid #282825;"><span><span style="color:#d97757;">$</span> uv run pytest tests/test_sync.py</span><span style="color:#4ade80;">Exit 0</span></div>
+            <div style="padding:8px 11px;line-height:1.5;"><div style="color:#4ade80;">tests/test_sync.py::test_retry PASSED [100%]</div><div style="color:#fbbf24;">WARN slow fixture: mock_broker (412ms)</div></div>
+          </div>
+          <p>${ch.paras[0]} ${ch.paras[1]}</p>
+          <p>${ch.paras[2]} ${ch.paras[3]}</p>
+        `;
+        return;
+      }
+      if (tplKind === 6) {
+        body.innerHTML = `
+          ${echoHtml}
+          <div style="font-weight:700;font-size:15px;margin-bottom:8px;">${ch.title}</div>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-bottom:12px;">
+            <div style="background:#181817;border:1px solid #2d2d2a;border-radius:8px;padding:8px;"><div style="font-size:10px;color:#93918a;">p95 Latency</div><div style="font-size:15px;font-weight:700;">42 ms</div><span style="font-size:10px;color:#4ade80;">▼ 18%</span></div>
+            <div style="background:#181817;border:1px solid #2d2d2a;border-radius:8px;padding:8px;"><div style="font-size:10px;color:#93918a;">Cache Hit</div><div style="font-size:15px;font-weight:700;">96.4%</div><span style="font-size:10px;color:#4ade80;">▲ 2.1%</span></div>
+            <div style="background:#181817;border:1px solid #2d2d2a;border-radius:8px;padding:8px;"><div style="font-size:10px;color:#93918a;">Error Rate</div><div style="font-size:15px;font-weight:700;">0.18%</div><span style="font-size:10px;color:#fbbf24;">+0.06%</span></div>
+            <div style="background:#181817;border:1px solid #2d2d2a;border-radius:8px;padding:8px;"><div style="font-size:10px;color:#93918a;">Avg RSS</div><div style="font-size:15px;font-weight:700;">92 MB</div><span style="font-size:10px;color:#7cc0ff;">STABLE</span></div>
+          </div>
+          <p>${ch.paras[0]} ${ch.paras[1]}</p>
+          <p>${ch.paras[2]} ${ch.paras[3]}</p>
+        `;
+        return;
+      }
+      if (tplKind === 7) {
+        body.innerHTML = `
+          ${echoHtml}
+          <div style="font-weight:700;font-size:15px;margin-bottom:8px;">${ch.title}</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;font-size:11.5px;">
+            <div style="background:#1c1917;border:1px solid rgba(217,119,87,0.5);border-radius:9px;padding:10px;">
+              <div style="font-weight:700;margin-bottom:4px;">Option A <span style="color:#f5b999;font-size:10px;margin-left:4px;">Recommended</span></div>
+              <div style="color:#d6d4ce;">• Minimal branch change<br/>• Fast rollback &amp; low risk</div>
+            </div>
+            <div style="background:#181817;border:1px solid #2d2d2a;border-radius:9px;padding:10px;">
+              <div style="font-weight:700;margin-bottom:4px;">Option B</div>
+              <div style="color:#9e9c96;">• Timer-based grace window<br/>• Needs per-device tuning</div>
+            </div>
+          </div>
+          <p>${ch.paras[0]} ${ch.paras[1]}</p>
+          <p>${ch.paras[2]} ${ch.paras[3]}</p>
+        `;
+        return;
+      }
       if (tplKind === 1) {
         body.innerHTML = `
           ${echoHtml}
@@ -1100,7 +1194,7 @@ if status_code == 0 and prev_active:
 
     document.getElementById("btn-sim-next-tpl").addEventListener("click", () => {
       simClStyle = "rich";
-      simTplIdx = (simTplIdx + 1) % 4;
+      simTplIdx = (simTplIdx + 1) % 8;
       document.querySelectorAll("[data-cl-style]").forEach((b) => {
         b.classList.toggle("active", b.dataset.clStyle === "rich");
       });
@@ -1144,6 +1238,11 @@ if status_code == 0 and prev_active:
 
     document.getElementById("sim-cl-send").addEventListener("click", runSimCommand);
     document.getElementById("sim-cl-input").addEventListener("keydown", (e) => {
+      if (e.key === "Tab") {
+        e.preventDefault();
+        e.target.value = "幫我再確認下一個模組的狀態";
+        return;
+      }
       if (e.key === "Enter") runSimCommand();
     });
 
