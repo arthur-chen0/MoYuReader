@@ -880,12 +880,18 @@ input[type="range"] {
   font-weight: 700;
   color: var(--text-main);
   margin: 4px 0 14px;
+  user-select: text;
 }
 
 .chapter-body {
   color: var(--text-body);
   font-size: 15px;
   line-height: 1.72;
+  user-select: text;
+}
+
+.boss-container {
+  user-select: text;
 }
 .font-claude-sans .chapter-body,
 .font-claude-sans .chapter-heading,
@@ -1116,6 +1122,877 @@ input[type="range"] {
   user-select: none;
 }
 
+/* ==================== MCP Tool Result Cards (Jira / Issue Tracker) ==================== */
+.mcp-tool-card {
+  background: #1a1a19;
+  border: 1px solid #2d2d2a;
+  border-radius: 11px;
+  margin: 12px 0 16px;
+  overflow: hidden;
+  font-family: var(--font-sans);
+  user-select: none;
+}
+
+.mcp-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 13px;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.mcp-card-header:hover {
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.mcp-card-header.is-static {
+  cursor: default;
+}
+
+.mcp-card-header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12.5px;
+}
+
+.mcp-provider-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  color: #3b82f6;
+}
+
+.mcp-card-title {
+  color: #e6e4de;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mcp-card-provider {
+  color: #8f8d88;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.mcp-info-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid #5c5b56;
+  color: #9e9c96;
+  font-size: 9.5px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.mcp-card-header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #a8a69f;
+  flex-shrink: 0;
+}
+
+.mcp-card-body {
+  border-top: 1px solid #262623;
+  padding: 11px 14px 12px;
+}
+
+.mcp-results-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.mcp-results-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #f0eee9;
+}
+
+.mcp-results-badge-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  background: #1d75ff;
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.mcp-results-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  color: #8f8d88;
+  white-space: nowrap;
+}
+
+.mcp-results-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #9c9a94;
+}
+
+.mcp-warn-diamond {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ef4444;
+  flex-shrink: 0;
+}
+
+.mcp-results-list {
+  background: #161615;
+  border: 1px solid #2b2b28;
+  border-radius: 8px;
+  padding: 6px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mcp-issue-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 4px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: #dcdad4;
+}
+
+.mcp-issue-row:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.mcp-issue-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  border: 1.4px solid #3b82f6;
+  color: #60a5fa;
+  flex-shrink: 0;
+}
+
+.mcp-issue-spacer {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.mcp-issue-key {
+  color: #c8c6bf;
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.mcp-issue-summary {
+  flex: 1;
+  min-width: 0;
+  color: #e6e4de;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mcp-status-pill {
+  white-space: nowrap;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  border-radius: 5px;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  letter-spacing: 0.01em;
+}
+
+.mcp-status-new-solid {
+  background: #e2e4e9;
+  color: #1b1c1f;
+}
+
+.mcp-status-new-outline {
+  background: #20201f;
+  border: 1px solid #454540;
+  color: #c7c5be;
+  font-weight: 500;
+}
+
+.mcp-status-progress {
+  background: rgba(38, 132, 255, 0.14);
+  border: 1px solid rgba(59, 130, 246, 0.45);
+  color: #7cc0ff;
+  font-weight: 500;
+}
+
+.mcp-status-closed {
+  background: #bfe870;
+  color: #1b2810;
+}
+
+.mcp-status-review {
+  background: #7ab3ff;
+  color: #10233d;
+}
+
+.mcp-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.3px solid currentColor;
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+
+.mcp-status-progress .mcp-status-dot {
+  background: linear-gradient(90deg, currentColor 50%, transparent 50%);
+}
+
+.mcp-avatar {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #3a3d42;
+  border: 1px solid #52565e;
+  color: #c6cad1;
+  font-size: 10px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.mcp-avatar.warm {
+  background: linear-gradient(135deg, #c25b38, #7d3623);
+  border-color: #d97757;
+  color: #fff3eb;
+}
+
+.mcp-card-footer {
+  margin-top: 9px;
+  padding-left: 4px;
+  font-size: 11.5px;
+  color: #9e9c96;
+}
+
+/* ==================== Terminal Log Card Template ==================== */
+.claude-term-card {
+  background: #141413;
+  border: 1px solid #2d2d2a;
+  border-radius: 10px;
+  margin: 12px 0 16px;
+  overflow: hidden;
+  font-family: var(--font-mono);
+}
+
+.claude-term-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: #1b1b1a;
+  border-bottom: 1px solid #282825;
+  padding: 7px 12px;
+  font-size: 12px;
+}
+
+.claude-term-cmd {
+  color: #d7d5ce;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.claude-term-cmd::before {
+  content: "$ ";
+  color: #d97757;
+  font-weight: 600;
+}
+
+.claude-term-exit {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #4ade80;
+  background: rgba(74, 222, 128, 0.1);
+  border: 1px solid rgba(74, 222, 128, 0.28);
+  padding: 1px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.claude-term-body {
+  padding: 10px 13px;
+  font-size: 12px;
+  line-height: 1.58;
+  color: #c8c6bf;
+  overflow-x: auto;
+}
+
+.claude-term-line {
+  white-space: pre;
+  min-height: 1.5em;
+}
+
+.term-ok { color: #4ade80; }
+.term-warn { color: #fbbf24; }
+.term-dim { color: #7a7872; }
+.term-info { color: #7cc0ff; }
+
+/* ==================== PR File-Change Summary Card Template ==================== */
+.claude-files-card {
+  background: #181817;
+  border: 1px solid #2d2d2a;
+  border-radius: 10px;
+  margin: 12px 0 16px;
+  overflow: hidden;
+  font-family: var(--font-sans);
+}
+
+.claude-files-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 13px;
+  background: #1d1d1b;
+  border-bottom: 1px solid #282825;
+  font-size: 12px;
+  font-weight: 600;
+  color: #eceae4;
+}
+
+.claude-files-header-meta {
+  font-size: 11px;
+  font-weight: 500;
+  font-family: var(--font-mono);
+  color: #9e9c96;
+}
+
+.claude-file-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 13px;
+  border-bottom: 1px solid #232321;
+  font-size: 12px;
+}
+
+.claude-file-row:last-child {
+  border-bottom: none;
+}
+
+.claude-file-path {
+  font-family: var(--font-mono);
+  color: #d6d4ce;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 1;
+}
+
+.claude-file-stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  flex-shrink: 0;
+}
+
+.claude-diff-pips {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.claude-diff-pips span {
+  width: 6px;
+  height: 6px;
+  border-radius: 1.5px;
+  display: inline-block;
+}
+
+.pip-add { background: #3fb950; }
+.pip-del { background: #f85149; }
+.pip-empty { background: #32322f; }
+
+.claude-sev-badge {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+  font-family: var(--font-mono);
+  margin-right: 6px;
+  vertical-align: baseline;
+}
+
+.sev-p1 {
+  background: rgba(248, 81, 73, 0.16);
+  border: 1px solid rgba(248, 81, 73, 0.45);
+  color: #ff948d;
+}
+
+.sev-p2 {
+  background: rgba(251, 191, 36, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.4);
+  color: #fcd34d;
+}
+
+.sev-nit {
+  background: rgba(124, 192, 255, 0.12);
+  border: 1px solid rgba(124, 192, 255, 0.35);
+  color: #93c5fd;
+}
+
+/* ==================== ASCII Architecture Diagram Template ==================== */
+.claude-diagram-card {
+  background: #161615;
+  border: 1px solid #2d2d2a;
+  border-radius: 10px;
+  margin: 12px 0 16px;
+  overflow: hidden;
+}
+
+.claude-diagram-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 13px;
+  background: #1c1c1a;
+  border-bottom: 1px solid #282825;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #bdbbb4;
+  font-family: var(--font-sans);
+}
+
+.claude-diagram-pre {
+  margin: 0;
+  padding: 12px 14px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.48;
+  color: #d6d4ce;
+  overflow-x: auto;
+}
+
+.claude-diagram-line {
+  white-space: pre;
+}
+
+/* ==================== Artifact Card Template ==================== */
+.claude-artifact-card {
+  background: #1a1a19;
+  border: 1px solid #32322e;
+  border-radius: 11px;
+  margin: 12px 0 16px;
+  overflow: hidden;
+  font-family: var(--font-sans);
+}
+
+.claude-artifact-header {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 13px;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.claude-artifact-header:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.claude-artifact-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: #252522;
+  border: 1px solid #383834;
+  color: #d97757;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.claude-artifact-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.claude-artifact-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #f0eee9;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.claude-artifact-sub {
+  font-size: 11.5px;
+  color: #96948e;
+  margin-top: 2px;
+}
+
+.claude-artifact-btn {
+  border: 1px solid #3a3a36;
+  background: #242422;
+  color: #e6e4de;
+  border-radius: 7px;
+  padding: 4px 10px;
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.claude-artifact-preview {
+  border-top: 1px solid #282825;
+  background: #151514;
+  padding: 10px 14px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.55;
+  color: #c5c3bc;
+  white-space: pre-wrap;
+}
+
+/* ==================== Subtle Claude Note Callout ==================== */
+.claude-callout {
+  background: rgba(217, 119, 87, 0.06);
+  border: 1px solid rgba(217, 119, 87, 0.22);
+  border-left: 3px solid #d97757;
+  border-radius: 8px;
+  padding: 10px 13px;
+  margin: 12px 0 15px;
+  font-size: 0.94em;
+  line-height: 1.62;
+  color: #dedcd5;
+}
+
+.claude-callout-title {
+  font-weight: 700;
+  font-size: 12px;
+  color: #f0b394;
+  margin-bottom: 4px;
+  letter-spacing: 0.01em;
+}
+
+.claude-callout p {
+  margin: 0 0 4px;
+}
+
+.claude-callout p:last-child {
+  margin-bottom: 0;
+}
+
+/* ==================== KPI Metrics Cards Template ==================== */
+.claude-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0 16px;
+  font-family: var(--font-sans);
+}
+
+.claude-kpi-card {
+  background: #181817;
+  border: 1px solid #2d2d2a;
+  border-radius: 9px;
+  padding: 10px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.claude-kpi-label {
+  font-size: 11px;
+  color: #93918a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.claude-kpi-val {
+  font-size: 18px;
+  font-weight: 700;
+  color: #f0eee9;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+
+.claude-kpi-delta {
+  align-self: flex-start;
+  font-size: 10.5px;
+  font-weight: 600;
+  font-family: var(--font-mono);
+  padding: 1px 6px;
+  border-radius: 999px;
+  margin-top: 2px;
+}
+
+.delta-ok {
+  color: #4ade80;
+  background: rgba(74, 222, 128, 0.12);
+  border: 1px solid rgba(74, 222, 128, 0.28);
+}
+
+.delta-warn {
+  color: #fbbf24;
+  background: rgba(251, 191, 36, 0.12);
+  border: 1px solid rgba(251, 191, 36, 0.3);
+}
+
+.delta-info {
+  color: #7cc0ff;
+  background: rgba(124, 192, 255, 0.12);
+  border: 1px solid rgba(124, 192, 255, 0.3);
+}
+
+/* ==================== Vertical Incident Timeline Template ==================== */
+.claude-timeline {
+  background: #171716;
+  border: 1px solid #2b2b28;
+  border-radius: 10px;
+  padding: 10px 14px 12px;
+  margin: 12px 0 16px;
+  font-family: var(--font-sans);
+}
+
+.claude-tl-header {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #bdbbb4;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid #262623;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.claude-tl-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.claude-tl-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 64px 14px minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+  padding: 4px 0 9px;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.claude-tl-item:last-child {
+  padding-bottom: 2px;
+}
+
+.claude-tl-item:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: 78px;
+  top: 15px;
+  bottom: -4px;
+  width: 1px;
+  background: #30302c;
+}
+
+.claude-tl-time {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: #87857f;
+  padding-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.claude-tl-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin: 5px auto 0;
+  position: relative;
+  z-index: 1;
+}
+
+.tl-info { background: #60a5fa; }
+.tl-warn { background: #fbbf24; }
+.tl-err { background: #f87171; }
+.tl-ok { background: #4ade80; }
+
+.claude-tl-msg {
+  color: #dddcd5;
+}
+
+/* ==================== JSON / API Payload Card Template ==================== */
+.claude-json-card {
+  background: #141413;
+  border: 1px solid #2d2d2a;
+  border-radius: 10px;
+  margin: 12px 0 16px;
+  overflow: hidden;
+  font-family: var(--font-mono);
+}
+
+.claude-json-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: #1b1b1a;
+  border-bottom: 1px solid #282825;
+  padding: 7px 12px;
+  font-size: 11.5px;
+}
+
+.claude-json-endpoint {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: #dad8d1;
+}
+
+.claude-json-method {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #60a5fa;
+  background: rgba(96, 165, 250, 0.14);
+  border: 1px solid rgba(96, 165, 250, 0.32);
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+.claude-json-status {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #4ade80;
+  white-space: nowrap;
+}
+
+.claude-json-body {
+  padding: 10px 14px;
+  font-size: 12px;
+  line-height: 1.56;
+  overflow-x: auto;
+}
+
+.claude-json-line {
+  white-space: pre;
+  color: #c8c6bf;
+}
+
+.json-key { color: #93c5fd; }
+.json-str { color: #86efac; }
+.json-num { color: #fcd34d; }
+.json-bool { color: #c084fc; }
+
+/* ==================== Option A vs B Decision Matrix Template ==================== */
+.claude-compare-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 12px 0 16px;
+  font-family: var(--font-sans);
+}
+
+.claude-compare-card {
+  background: #181817;
+  border: 1px solid #2d2d2a;
+  border-radius: 10px;
+  padding: 12px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.claude-compare-card.is-rec {
+  border-color: rgba(217, 119, 87, 0.55);
+  background: #1c1917;
+}
+
+.claude-compare-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.claude-compare-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #f0eee9;
+}
+
+.claude-rec-pill {
+  font-size: 10px;
+  font-weight: 600;
+  color: #f5b999;
+  background: rgba(217, 119, 87, 0.16);
+  border: 1px solid rgba(217, 119, 87, 0.42);
+  padding: 1px 6px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.claude-compare-sub {
+  font-size: 11.5px;
+  color: #93918a;
+}
+
+.claude-compare-list {
+  margin: 2px 0 0;
+  padding-left: 16px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #d6d4ce;
+}
+
+.claude-compare-list li {
+  margin-bottom: 3px;
+}
+
 /* ==================== Claude Streaming Output Animations ==================== */
 .stream-dot {
   width: 7px;
@@ -1138,22 +2015,79 @@ input[type="range"] {
   }
 }
 
+.stream-dot > span {
+  display: none;
+}
+
 .disclosure-pill.is-thinking .stream-dot {
-  width: 11px;
-  height: 11px;
+  position: relative;
+  width: 20px;
+  height: 8px;
   background: transparent;
-  border: 1.8px solid rgba(217, 119, 87, 0.28);
-  border-top-color: #d97757;
-  animation: thinkingSpin 0.85s linear infinite;
+  border: none;
+  border-radius: 0;
+  animation: none;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.disclosure-pill.is-thinking .stream-dot::before,
+.disclosure-pill.is-thinking .stream-dot > span,
+.disclosure-pill.is-thinking .stream-dot::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #d97757;
+  display: block;
+  animation: thinkDotPulse 1.2s ease-in-out infinite;
+}
+
+.disclosure-pill.is-thinking .stream-dot::before {
+  left: 0;
+  animation-delay: 0s;
+}
+
+.disclosure-pill.is-thinking .stream-dot > span {
+  left: 7px;
+  animation-delay: 0.2s;
+}
+
+.disclosure-pill.is-thinking .stream-dot::after {
+  left: 14px;
+  animation-delay: 0.4s;
+}
+
+@keyframes thinkDotPulse {
+  0%, 100% {
+    opacity: 0.28;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
 }
 
 .disclosure-pill.is-thinking #chapter-meta-text {
-  background: linear-gradient(90deg, #8f8d88 0%, #f0eee9 50%, #8f8d88 100%);
-  background-size: 200% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: thinkingShimmer 1.6s linear infinite;
+  color: #a8a69f;
+  font-size: 13px;
+  background: none;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+}
+
+.disclosure-pill.is-thinking .think-chevron {
+  color: #7c7a74;
+  font-size: 13px;
+}
+
+.think-elapsed {
+  margin-left: 8px;
+  color: #9a9891;
+  font-variant-numeric: tabular-nums;
 }
 
 .think-chevron {
@@ -1165,16 +2099,77 @@ input[type="range"] {
   transform: rotate(90deg);
 }
 
+.thinking-intro {
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: #e8e6e1;
+  margin: 2px 0 12px;
+}
+
 .thinking-trace {
-  border-left: 2px solid #353532;
-  margin: -4px 0 14px 4px;
-  padding: 4px 0 4px 12px;
-  font-size: 12.5px;
-  line-height: 1.6;
-  color: #8c8a84;
+  background: #181817;
+  border: 1px solid #2b2b28;
+  border-radius: 11px;
+  margin: 4px 0 14px;
+  padding: 14px 16px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 10px;
+  font-family: var(--font-sans);
+}
+
+.think-step-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+
+.think-step-icon {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  line-height: 1;
+}
+
+.think-step-row.step-active .think-step-icon {
+  border: 1.6px solid #d6d4ce;
+  background: rgba(255, 255, 255, 0.05);
+  animation: thinkRingPulse 1.4s ease-in-out infinite;
+}
+
+.think-step-row.step-active .think-step-text {
+  color: #f2f0eb;
+  font-weight: 500;
+}
+
+.think-step-row.step-pending .think-step-icon {
+  border: 1.4px dashed #7a7872;
+}
+
+.think-step-row.step-pending .think-step-text {
+  color: #9e9c96;
+}
+
+.think-step-row.step-done .think-step-icon {
+  background: #9e9c96;
+  border: none;
+  color: #181817;
+}
+
+.think-step-row.step-done .think-step-text {
+  color: #8f8d88;
+}
+
+@keyframes thinkRingPulse {
+  0%, 100% { border-color: #d6d4ce; }
+  50% { border-color: #8f8d88; }
 }
 
 .thinking-trace-line {

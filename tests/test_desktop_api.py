@@ -58,6 +58,7 @@ def test_desktop_ui_assets_exist_and_parse():
     assert soup.select_one("#seamless-hint") is not None
     assert soup.select_one("#btn-stream-skip") is not None
     assert soup.select_one("#stream-dot") is not None
+    assert soup.select_one("#thinking-intro") is not None
     assert soup.select_one("#thinking-trace-box") is not None
     edges = {el.get("data-edge") for el in soup.select(".win-edge")}
     assert edges == {"n", "s", "e", "w", "ne", "nw", "se", "sw"}
@@ -74,8 +75,22 @@ def test_desktop_ui_assets_exist_and_parse():
 
     css_text = css_file.read_text(encoding="utf-8")
     assert ".claude-table" in css_text
+    assert ".mcp-tool-card" in css_text
+    assert ".mcp-issue-row" in css_text
+    assert ".claude-term-card" in css_text
+    assert ".claude-files-card" in css_text
+    assert ".claude-diagram-card" in css_text
+    assert ".claude-artifact-card" in css_text
+    assert ".claude-callout" in css_text
+    assert ".claude-kpi-grid" in css_text
+    assert ".claude-timeline" in css_text
+    assert ".claude-json-card" in css_text
+    assert ".claude-compare-grid" in css_text
     assert ".claude-stream-cursor" in css_text
+    assert ".thinking-intro" in css_text
     assert ".thinking-trace" in css_text
+    assert ".think-step-row" in css_text
+    assert ".step-pending" in css_text
     assert "thinkingShimmer" in css_text
     assert ".claude-code-block" in css_text
     assert ".claude-blockquote" in css_text
@@ -96,9 +111,29 @@ def test_desktop_ui_assets_exist_and_parse():
     assert "streamRenderChapter" in js_text
     assert "cancelActiveStream" in js_text
     assert "DEFAULT_THINKING_STEPS" in js_text
+    assert "THINKING_ACTION_VERBS" in js_text
     assert "pickThinkingSteps" in js_text
     assert "thinkInterval" in js_text
     assert "CLAUDE_TEMPLATE_IDS" in js_text
+    assert "mcp-jira-cards" in js_text
+    assert "renderMcpJiraCardsTemplate" in js_text
+    assert "createMcpCardElement" in js_text
+    assert "terminal-log" in js_text
+    assert "pr-checklist" in js_text
+    assert "arch-diagram" in js_text
+    assert "artifact-doc" in js_text
+    assert "renderTerminalLogTemplate" in js_text
+    assert "renderPrChecklistTemplate" in js_text
+    assert "renderArchDiagramTemplate" in js_text
+    assert "renderArtifactDocTemplate" in js_text
+    assert "metrics-kpi" in js_text
+    assert "timeline-incident" in js_text
+    assert "json-payload" in js_text
+    assert "decision-matrix" in js_text
+    assert "renderMetricsKpiTemplate" in js_text
+    assert "renderTimelineIncidentTemplate" in js_text
+    assert "renderJsonPayloadTemplate" in js_text
+    assert "renderDecisionMatrixTemplate" in js_text
     assert "pickChapterTemplate" in js_text
     assert "DEFAULT_TEMPLATE_PACKS" in js_text
     assert "createCodeBlockElement" in js_text
@@ -125,6 +160,9 @@ def test_desktop_ui_assets_exist_and_parse():
     assert "Connectors" in insp_text
     assert "Changes" in insp_text
     assert soup.select_one("#btn-insp-commit") is not None
+
+    main_py = Path(__file__).resolve().parent.parent / "src" / "novel_reader" / "desktop" / "main.py"
+    assert "text_select=True" in main_py.read_text(encoding="utf-8")
 
 
 def test_desktop_api_demo_progress_settings_and_ad_rules(tmp_path):

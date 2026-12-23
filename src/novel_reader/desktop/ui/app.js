@@ -71,46 +71,84 @@
     },
   };
 
-  const DEFAULT_THINKING_STEPS = [
-    [
-      "先確認目前模組的相依關係與資料流向。",
-      "比對前次修改範圍，篩選需要補充說明的關鍵點。",
-      "檢查呼叫端是否已涵蓋所有回傳狀態與錯誤碼。",
-      "對照單元測試案例，確認邊界條件與相容性。",
-      "整理成條列重點與可直接閱讀的結構。",
-    ],
-    [
-      "檢查設定檔預設值與邊界條件是否一致。",
-      "對照現有執行紀錄，排除重複與雜訊訊息。",
-      "追蹤非同步任務與計時器的清除時機。",
-      "確認狀態持久化欄位與舊版資料相容。",
-      "彙整目前狀態與後續建議步驟。",
-    ],
-    [
-      "快速掃描相關檔案位置與函式呼叫順序。",
-      "驗證幾個容易遺漏的例外處理分支。",
-      "比對介面狀態切換時是否有遺留暫存欄位。",
-      "評估不同參數組合下的輸出格式穩定度。",
-      "準備分段輸出完整摘要與對照表。",
-    ],
-    [
-      "確認目前分支與前一個穩定版本的差異範圍。",
-      "整理關鍵變更項目與受影響的模組清單。",
-      "逐項核對設定選項名稱與預設行為說明。",
-      "排除與本輪目標無關的暫時性改動紀錄。",
-      "依照閱讀順序組織最終回覆內容。",
-    ],
+  const THINKING_ACTION_VERBS = [
+    "Loading tools  Issue Tracker MCP: Get Wiki content",
+    "Running a command",
+    "Searching workspace files",
+    "Loading tools  CI Pipeline: Fetch build status",
+    "Analyzing module output",
   ];
 
-  function pickThinkingSteps() {
+  const DEFAULT_THINKING_STEPS = [
+    {
+      intro: "本機工作區目前沒有對應的參考分支，我先改查團隊 Wiki 與近期變更紀錄，確認目前的選項與影響範圍。",
+      steps: [
+        "Read design notes and release spec",
+        "Compare requests with current service logic",
+        "Update tracking list with affected modules",
+      ],
+    },
+    {
+      intro: "",
+      steps: [
+        "Inspect workspace files and current status",
+        "Check open issues and recent diffs",
+        "Requery active sprint tickets and updates",
+        "Summarize findings and pending actions",
+        "Verify outputs and update local notes",
+        "Check release status and prepare report",
+      ],
+    },
+    {
+      intro: "已定位到相關設定檔與測試紀錄，接著逐項比對預設值與例外處理分支。",
+      steps: [
+        "Parse recent logs and configuration state",
+        "Compare branch changes against main",
+        "Verify retry and timeout edge cases",
+        "Run local regression test checks",
+      ],
+    },
+    {
+      intro: "",
+      steps: [
+        "Scan repository layout and entry points",
+        "Cross-check ticket links and owners",
+        "Inspect API response payloads and codes",
+        "Validate schema compatibility rules",
+        "Review pending follow-up action items",
+        "Assemble final response checklist",
+      ],
+    },
+  ];
+
+  function pickThinkingPlan() {
     const custom = state.disguise && state.disguise.thinking_steps;
     const pool = Array.isArray(custom) && custom.length > 0 ? custom : DEFAULT_THINKING_STEPS;
     const picked = pool[Math.floor(Math.random() * pool.length)];
-    return Array.isArray(picked) ? picked.map((s) => String(s)) : DEFAULT_THINKING_STEPS[0];
+    if (Array.isArray(picked)) {
+      return { intro: "", steps: picked.map((s) => String(s)) };
+    }
+    if (picked && typeof picked === "object" && Array.isArray(picked.steps)) {
+      return {
+        intro: String(picked.intro || ""),
+        steps: picked.steps.map((s) => String(s)),
+      };
+    }
+    return DEFAULT_THINKING_STEPS[0];
+  }
+
+  function pickThinkingSteps() {
+    return pickThinkingPlan().steps;
+  }
+
+  function pickThinkingActionVerb(idx = 0) {
+    const custom = state.disguise && state.disguise.thinking_actions;
+    const pool = Array.isArray(custom) && custom.length > 0 ? custom : THINKING_ACTION_VERBS;
+    return String(pool[idx % pool.length]);
   }
 
   function formatThoughtLabel(ms) {
-    return `Thought for ${Math.max(0.4, ms / 1000).toFixed(1)}s`;
+    return `Thought for ${Math.max(1, Math.round(ms / 1000))}s`;
   }
 
   const DEFAULT_WORK_PROMPTS = [
@@ -243,6 +281,15 @@
     "review-diff",
     "tool-trace",
     "status-matrix",
+    "mcp-jira-cards",
+    "terminal-log",
+    "pr-checklist",
+    "arch-diagram",
+    "artifact-doc",
+    "metrics-kpi",
+    "timeline-incident",
+    "json-payload",
+    "decision-matrix",
   ];
 
   const el = (id) => document.getElementById(id);
@@ -386,6 +433,10 @@
     if (!flush && el("thinking-trace-box")) {
       el("thinking-trace-box").classList.add("hidden");
     }
+    if (!flush && el("thinking-intro")) {
+      el("thinking-intro").classList.add("hidden");
+      el("thinking-intro").textContent = "";
+    }
     const readingView = el("reading-view");
     if (readingView) {
       readingView.querySelectorAll(".claude-stream-cursor").forEach((c) => c.remove());
@@ -417,7 +468,9 @@
       ? Math.max(400, Math.round(baseThinkSec * 1000 * (0.75 + Math.random() * 0.5)))
       : 0;
     const thinkStartedAt = performance.now();
-    const thoughtLines = useThinking ? pickThinkingSteps() : [];
+    const thoughtPlan = useThinking ? pickThinkingPlan() : { intro: "", steps: [] };
+    const thoughtLines = thoughtPlan.steps;
+    const thoughtIntro = thoughtPlan.intro;
     const runId = ++state.stream.runId;
     state.stream.active = true;
 
@@ -427,18 +480,49 @@
     const titleEl = el("chapter-title");
     const metaEl = el("chapter-meta-text");
     const metaPill = el("chapter-meta-pill");
+    const introEl = el("thinking-intro");
     const traceEl = el("thinking-trace-box");
     const footerEl = el("chapter-nav-footer");
 
-    const fillAllThoughtLines = () => {
+    const DONE_CHECK_SVG =
+      '<svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+
+    const renderTaskStepRows = (activeIdx, allDone = false) => {
       if (!traceEl) return;
-      traceEl.innerHTML = "";
-      for (const line of thoughtLines) {
-        const div = document.createElement("div");
-        div.className = "thinking-trace-line";
-        div.textContent = line;
-        traceEl.appendChild(div);
+      if (traceEl.children.length !== thoughtLines.length) {
+        traceEl.innerHTML = "";
+        for (const line of thoughtLines) {
+          const row = document.createElement("div");
+          row.className = "think-step-row step-pending";
+          const ico = document.createElement("span");
+          ico.className = "think-step-icon";
+          const txt = document.createElement("span");
+          txt.className = "think-step-text";
+          txt.textContent = line;
+          row.appendChild(ico);
+          row.appendChild(txt);
+          traceEl.appendChild(row);
+        }
       }
+      Array.from(traceEl.children).forEach((row, idx) => {
+        const ico = row.querySelector(".think-step-icon");
+        const isDone = allDone || idx < activeIdx;
+        const isActive = !allDone && idx === activeIdx;
+        row.classList.toggle("step-done", isDone);
+        row.classList.toggle("step-active", isActive);
+        row.classList.toggle("step-pending", !isDone && !isActive);
+        if (ico) ico.innerHTML = isDone ? DONE_CHECK_SVG : "";
+      });
+    };
+
+    const setThinkingStatus = (verb, elapsedMs) => {
+      const secs = Math.floor(elapsedMs / 1000);
+      metaEl.innerHTML = "";
+      metaEl.appendChild(document.createTextNode(verb));
+      const sp = document.createElement("span");
+      sp.className = "think-elapsed";
+      sp.textContent = `${secs}s`;
+      metaEl.appendChild(sp);
     };
 
     const stopThinkingPhase = () => {
@@ -447,9 +531,13 @@
         state.stream.thinkInterval = null;
       }
       if (metaPill) metaPill.classList.remove("is-thinking", "trace-open");
+      if (introEl) {
+        introEl.classList.add("hidden");
+        introEl.textContent = "";
+      }
       if (traceEl) {
-        if (thoughtLines.length > 0 && traceEl.children.length < thoughtLines.length) {
-          fillAllThoughtLines();
+        if (thoughtLines.length > 0) {
+          renderTaskStepRows(thoughtLines.length, true);
         }
         traceEl.classList.add("hidden");
       }
@@ -476,34 +564,27 @@
     el("stream-dot").classList.remove("hidden");
     el("btn-stream-skip").classList.remove("hidden");
     metaEl.title = finalMetaText;
-    metaEl.textContent = useThinking ? "Thinking… 0.0s" : finalMetaText;
+    if (useThinking) {
+      setThinkingStatus(pickThinkingActionVerb(0), 0);
+    } else {
+      metaEl.textContent = finalMetaText;
+    }
     if (metaPill) {
       metaPill.classList.toggle("is-thinking", useThinking);
       metaPill.classList.toggle("trace-open", thoughtLines.length > 0);
+    }
+    if (introEl) {
+      introEl.textContent = thoughtIntro;
+      introEl.classList.toggle("hidden", !thoughtIntro);
     }
     if (traceEl) {
       traceEl.innerHTML = "";
       traceEl.classList.toggle("hidden", thoughtLines.length === 0);
     }
 
-    let appendedLines = 0;
-    const appendTraceStep = (elapsed) => {
-      if (!traceEl || !thoughtLines.length) return;
-      const n = thoughtLines.length;
-      const targetCount =
-        n <= 1
-          ? n
-          : Math.min(n, 1 + Math.floor((elapsed / Math.max(1, thinkDurationMs * 0.85)) * (n - 1)));
-      while (appendedLines < targetCount) {
-        const div = document.createElement("div");
-        div.className = "thinking-trace-line";
-        div.textContent = thoughtLines[appendedLines++];
-        traceEl.appendChild(div);
-      }
-    };
     const isCancelled = () => state.stream.runId !== runId;
     if (useThinking) {
-      appendTraceStep(0);
+      renderTaskStepRows(0, false);
       state.stream.thinkInterval = setInterval(() => {
         if (isCancelled()) {
           clearInterval(state.stream.thinkInterval);
@@ -511,9 +592,11 @@
           return;
         }
         const elapsed = performance.now() - thinkStartedAt;
-        metaEl.textContent = `Thinking… ${(elapsed / 1000).toFixed(1)}s`;
-        appendTraceStep(elapsed);
-      }, 100);
+        const n = Math.max(1, thoughtLines.length);
+        const activeIdx = Math.min(n - 1, Math.floor((elapsed / Math.max(1, thinkDurationMs)) * n));
+        renderTaskStepRows(activeIdx, false);
+        setThinkingStatus(pickThinkingActionVerb(activeIdx), elapsed);
+      }, 150);
     }
 
     const schedule = (fn, delay) => {
@@ -546,6 +629,27 @@
       if (node.nodeType !== Node.ELEMENT_NODE) continue;
       if (node.classList.contains("claude-table-wrap")) {
         queue.push({ kind: "table", sourceEl: node });
+      } else if (node.classList.contains("mcp-tool-card")) {
+        queue.push({ kind: "mcp-card", sourceEl: node });
+      } else if (node.classList.contains("claude-term-card")) {
+        queue.push({ kind: "term-card", sourceEl: node });
+      } else if (node.classList.contains("claude-files-card")) {
+        queue.push({ kind: "files-card", sourceEl: node });
+      } else if (node.classList.contains("claude-diagram-card")) {
+        queue.push({ kind: "diagram-card", sourceEl: node });
+      } else if (node.classList.contains("claude-kpi-grid")) {
+        queue.push({ kind: "kpi-grid", sourceEl: node });
+      } else if (node.classList.contains("claude-timeline")) {
+        queue.push({ kind: "timeline", sourceEl: node });
+      } else if (node.classList.contains("claude-json-card")) {
+        queue.push({ kind: "json-card", sourceEl: node });
+      } else if (node.classList.contains("claude-compare-grid")) {
+        queue.push({ kind: "compare-grid", sourceEl: node });
+      } else if (
+        node.classList.contains("claude-artifact-card") ||
+        node.classList.contains("claude-callout")
+      ) {
+        queue.push({ kind: "atomic-block", sourceEl: node });
       } else if (node.classList.contains("claude-code-block")) {
         queue.push({ kind: "code-block", sourceEl: node });
       } else if (node.classList.contains("claude-tool-pill")) {
@@ -622,8 +726,196 @@
       if (item.kind === "atomic-block") {
         const blockClone = item.sourceEl.cloneNode(true);
         blockClone.classList.add("stream-row-in");
+        if (blockClone.classList.contains("claude-artifact-card")) {
+          const hdr = blockClone.querySelector(".claude-artifact-header");
+          const prev = blockClone.querySelector(".claude-artifact-preview");
+          if (hdr && prev) {
+            hdr.addEventListener("click", () => prev.classList.toggle("hidden"));
+          }
+        }
         bodyEl.appendChild(blockClone);
         schedule(runNextBlock, profile.blockPauseMs);
+        return;
+      }
+
+      if (item.kind === "term-card" || item.kind === "diagram-card") {
+        const cardClone = item.sourceEl.cloneNode(false);
+        const isTerm = item.kind === "term-card";
+        const srcHdr = item.sourceEl.querySelector(
+          isTerm ? ".claude-term-header" : ".claude-diagram-header"
+        );
+        if (srcHdr) cardClone.appendChild(srcHdr.cloneNode(true));
+        const srcBody = item.sourceEl.querySelector(
+          isTerm ? ".claude-term-body" : ".claude-diagram-pre"
+        );
+        const bodyClone = srcBody ? srcBody.cloneNode(false) : null;
+        if (bodyClone) cardClone.appendChild(bodyClone);
+        cardClone.classList.add("stream-row-in");
+        bodyEl.appendChild(cardClone);
+
+        const lines = srcBody
+          ? Array.from(srcBody.querySelectorAll(isTerm ? ".claude-term-line" : ".claude-diagram-line"))
+          : [];
+        let lIdx = 0;
+        const pumpLine = () => {
+          if (isCancelled()) return;
+          if (lIdx >= lines.length) {
+            schedule(runNextBlock, profile.blockPauseMs);
+            return;
+          }
+          const lineClone = lines[lIdx++].cloneNode(true);
+          lineClone.classList.add("stream-row-in");
+          if (bodyClone) bodyClone.appendChild(lineClone);
+          schedule(pumpLine, Math.max(25, Math.round(profile.tableRowMs * 0.75)));
+        };
+        pumpLine();
+        return;
+      }
+
+      if (item.kind === "files-card") {
+        const cardClone = item.sourceEl.cloneNode(false);
+        const srcHdr = item.sourceEl.querySelector(".claude-files-header");
+        if (srcHdr) cardClone.appendChild(srcHdr.cloneNode(true));
+        cardClone.classList.add("stream-row-in");
+        bodyEl.appendChild(cardClone);
+
+        const rows = Array.from(item.sourceEl.querySelectorAll(".claude-file-row"));
+        let rIdx = 0;
+        const pumpFile = () => {
+          if (isCancelled()) return;
+          if (rIdx >= rows.length) {
+            schedule(runNextBlock, profile.blockPauseMs);
+            return;
+          }
+          const rowClone = rows[rIdx++].cloneNode(true);
+          rowClone.classList.add("stream-row-in");
+          cardClone.appendChild(rowClone);
+          schedule(pumpFile, profile.tableRowMs);
+        };
+        pumpFile();
+        return;
+      }
+
+      if (item.kind === "kpi-grid" || item.kind === "compare-grid") {
+        const gridClone = item.sourceEl.cloneNode(false);
+        bodyEl.appendChild(gridClone);
+        const cards = Array.from(item.sourceEl.children);
+        let cIdx = 0;
+        const pumpCard = () => {
+          if (isCancelled()) return;
+          if (cIdx >= cards.length) {
+            schedule(runNextBlock, profile.blockPauseMs);
+            return;
+          }
+          const cClone = cards[cIdx++].cloneNode(true);
+          cClone.classList.add("stream-row-in");
+          gridClone.appendChild(cClone);
+          schedule(pumpCard, profile.tableRowMs);
+        };
+        pumpCard();
+        return;
+      }
+
+      if (item.kind === "timeline") {
+        const tlClone = item.sourceEl.cloneNode(false);
+        const srcHdr = item.sourceEl.querySelector(".claude-tl-header");
+        if (srcHdr) tlClone.appendChild(srcHdr.cloneNode(true));
+        const listClone = document.createElement("div");
+        listClone.className = "claude-tl-list";
+        tlClone.appendChild(listClone);
+        tlClone.classList.add("stream-row-in");
+        bodyEl.appendChild(tlClone);
+
+        const items = Array.from(item.sourceEl.querySelectorAll(".claude-tl-item"));
+        let iIdx = 0;
+        const pumpTl = () => {
+          if (isCancelled()) return;
+          if (iIdx >= items.length) {
+            schedule(runNextBlock, profile.blockPauseMs);
+            return;
+          }
+          const elItem = items[iIdx++].cloneNode(true);
+          elItem.classList.add("stream-row-in");
+          listClone.appendChild(elItem);
+          schedule(pumpTl, profile.tableRowMs);
+        };
+        pumpTl();
+        return;
+      }
+
+      if (item.kind === "json-card") {
+        const jClone = item.sourceEl.cloneNode(false);
+        const srcHdr = item.sourceEl.querySelector(".claude-json-header");
+        if (srcHdr) jClone.appendChild(srcHdr.cloneNode(true));
+        const bodyClone = document.createElement("div");
+        bodyClone.className = "claude-json-body";
+        jClone.appendChild(bodyClone);
+        jClone.classList.add("stream-row-in");
+        bodyEl.appendChild(jClone);
+
+        const lines = Array.from(item.sourceEl.querySelectorAll(".claude-json-line"));
+        let lIdx = 0;
+        const pumpJson = () => {
+          if (isCancelled()) return;
+          if (lIdx >= lines.length) {
+            schedule(runNextBlock, profile.blockPauseMs);
+            return;
+          }
+          const ln = lines[lIdx++].cloneNode(true);
+          ln.classList.add("stream-row-in");
+          bodyClone.appendChild(ln);
+          schedule(pumpJson, Math.max(22, Math.round(profile.tableRowMs * 0.65)));
+        };
+        pumpJson();
+        return;
+      }
+
+      if (item.kind === "mcp-card") {
+        const cardClone = item.sourceEl.cloneNode(false);
+        const srcHeader = item.sourceEl.querySelector(".mcp-card-header");
+        const srcBody = item.sourceEl.querySelector(".mcp-card-body");
+        if (srcHeader) {
+          const hdrClone = srcHeader.cloneNode(true);
+          cardClone.appendChild(hdrClone);
+        }
+        if (!srcBody) {
+          cardClone.classList.add("stream-row-in");
+          bodyEl.appendChild(cardClone);
+          schedule(runNextBlock, profile.blockPauseMs);
+          return;
+        }
+        const bodyClone = srcBody.cloneNode(false);
+        const srcBar = srcBody.querySelector(".mcp-results-bar");
+        if (srcBar) bodyClone.appendChild(srcBar.cloneNode(true));
+        const srcList = srcBody.querySelector(".mcp-results-list");
+        const listClone = srcList ? srcList.cloneNode(false) : null;
+        if (listClone) bodyClone.appendChild(listClone);
+        const srcFooter = srcBody.querySelector(".mcp-card-footer");
+        if (srcFooter) bodyClone.appendChild(srcFooter.cloneNode(true));
+        cardClone.appendChild(bodyClone);
+        cardClone.classList.add("stream-row-in");
+        const mountedHeader = cardClone.querySelector(".mcp-card-header");
+        if (mountedHeader) {
+          mountedHeader.addEventListener("click", () => {
+            bodyClone.classList.toggle("hidden");
+          });
+        }
+        bodyEl.appendChild(cardClone);
+
+        const rows = srcList ? Array.from(srcList.querySelectorAll(".mcp-issue-row")) : [];
+        let rIdx = 0;
+        const pumpIssueRow = () => {
+          if (isCancelled()) return;
+          if (rIdx >= rows.length) {
+            schedule(runNextBlock, profile.blockPauseMs);
+            return;
+          }
+          const rowClone = rows[rIdx++].cloneNode(true);
+          rowClone.classList.add("stream-row-in");
+          if (listClone) listClone.appendChild(rowClone);
+          schedule(pumpIssueRow, profile.tableRowMs);
+        };
+        pumpIssueRow();
         return;
       }
 
@@ -981,6 +1273,10 @@
     if (el("chapter-meta-pill")) {
       el("chapter-meta-pill").classList.remove("is-thinking", "trace-open");
     }
+    if (el("thinking-intro")) {
+      el("thinking-intro").classList.add("hidden");
+      el("thinking-intro").textContent = "";
+    }
     if (el("thinking-trace-box")) {
       el("thinking-trace-box").classList.add("hidden");
       el("thinking-trace-box").innerHTML = "";
@@ -1305,6 +1601,275 @@
           ["Disconnected（紅叉）", "❌ 沒有", "回報 `STATUS_DISCONNECTED` 時直接隱藏圖示", "—"],
           ["Reconnecting（橘點）", "✅ 有", "回報 `STATUS_NO_SIGNAL` 或 `OUT_OF_RANGE`", "`badge-reconnecting.svg`"],
         ],
+      },
+    },
+    "mcp-jira-cards": {
+      topPill: "Ran a command on your computer, ran 2 commands, and 3 more steps ›",
+      toolTitle: "Search issues using query",
+      provider: "Issue Tracker MCP",
+      footerText: "Open in Tracker",
+      headings: ["查詢結果整理", "待追蹤項目說明", "近期狀態與結案進度"],
+      links: ["sync_worker.py:142", "metrics_calc.ts:88"],
+      codes: ["API-208", "CORE-112", "v2.4.1", "In Progress"],
+      cards: [
+        {
+          rows: [
+            {
+              key: "API-208",
+              summary: "[Service][v2.4.1][Metrics] Active counter jumping large values on reconnect...",
+              status: "NEW",
+              tone: "new-solid",
+              avatar: "A",
+              warm: true,
+            },
+          ],
+        },
+        {
+          collapsed: true,
+        },
+        {
+          warn: true,
+          rows: [
+            {
+              key: "CORE-112",
+              summary: "[Service][v2.4.0][Auth] Verification token doesn't refresh after idle...",
+              status: "Analyzing/Fixing Bug (R&D)",
+              tone: "progress",
+            },
+            {
+              checked: true,
+              key: "CORE-105",
+              summary: "Worker 後端排程流程確認",
+              status: "In Progress",
+              tone: "progress",
+            },
+            {
+              checked: true,
+              key: "CORE-109",
+              summary: "自動化測試執行流程",
+              status: "In Progress",
+              tone: "progress",
+            },
+            {
+              key: "OPS-402",
+              summary: "Service Pairing Integration",
+              status: "In Progress",
+              tone: "progress",
+            },
+            {
+              key: "API-208",
+              summary: "[Service][v2.4.1][Metrics] Active counter jumping large values on reconnect...",
+              status: "New",
+              tone: "new-outline",
+              avatar: "A",
+              warm: true,
+            },
+          ],
+        },
+        {
+          rows: [
+            {
+              key: "CORE-114",
+              summary: "[Web][v2.3.3] When paused, pressing the menu button displays stale summary...",
+              status: "CLOSED",
+              tone: "closed",
+              avatar: "R",
+              warm: true,
+            },
+            {
+              checked: true,
+              key: "UI-309",
+              summary: "[Client] Batch config updater dialog flow review",
+              status: "READY FOR CODE REVIEW",
+              tone: "review",
+              avatar: "K",
+            },
+          ],
+        },
+      ],
+    },
+    "terminal-log": {
+      topPill: "Ran 3 bash commands (0 failed) ›",
+      headings: ["執行紀錄與輸出確認", "測試覆蓋率觀察", "後續驗證步驟"],
+      links: ["runner.py:88", "test_sync.py:142"],
+      codes: ["pytest -q", "EXIT_OK", "timeout=30", "cache_hit"],
+      terminals: [
+        {
+          cmd: "uv run pytest tests/test_sync.py -v",
+          exitCode: 0,
+          lines: [
+            { text: "collected 14 items", tone: "dim" },
+            { text: "tests/test_sync.py::test_retry_backoff PASSED      [ 28%]", tone: "ok" },
+            { text: "tests/test_sync.py::test_cache_ttl_expiry PASSED     [ 64%]", tone: "ok" },
+            { text: "tests/test_sync.py::test_empty_payload PASSED        [100%]", tone: "ok" },
+            { text: "WARN  slow fixture detected: mock_broker (412ms)", tone: "warn" },
+            { text: "================== 14 passed in 1.84s ==================", tone: "ok" },
+          ],
+        },
+        {
+          cmd: "git log -n 4 --oneline",
+          exitCode: 0,
+          lines: [
+            { text: "a81c4f2 fix(sync): guard idle socket close on timeout", tone: "info" },
+            { text: "5d90e1b feat(cache): expose TTL metrics counter", tone: "dim" },
+            { text: "3b21a04 refactor(config): unify default retry policy", tone: "dim" },
+            { text: "19f7d82 test(worker): add boundary assertions for batch=0", tone: "dim" },
+          ],
+        },
+      ],
+    },
+    "pr-checklist": {
+      topPill: "Reviewed 5 changed files, 2 suggestions ›",
+      headings: ["主要審查意見", "次要與風格建議", "合併前確認清單"],
+      links: ["api_handler.py:63", "retry_policy.py:29", "worker.ts:118"],
+      codes: ["PR #142", "MAX_RETRIES", "Idempotency-Key", "v2.4.2"],
+      filesCard: {
+        title: "Changed files (4)",
+        summary: "+184 -37",
+        files: [
+          { path: "src/core/retry_policy.py", add: 64, del: 12 },
+          { path: "src/api/sync_handler.py", add: 52, del: 18 },
+          { path: "src/config/defaults.yaml", add: 14, del: 7 },
+          { path: "tests/test_retry_policy.py", add: 54, del: 0 },
+        ],
+      },
+      callout: {
+        title: "Review Summary",
+        lines: ["整體方向正確，重試退避與例外清理邏輯清楚；建議先處理下方 1 個 P1 邊界條件再合併。"],
+      },
+      badges: ["P1", "P2", "Nit"],
+    },
+    "arch-diagram": {
+      topPill: "Analyzed module call graph (4 files) ›",
+      headings: ["狀態轉換說明", "關鍵限制與風險點", "建議觀察指標"],
+      links: ["state_machine.py:51", "event_bus.ts:104"],
+      codes: ["IDLE", "SYNCING", "BACKOFF", "ack_seq"],
+      diagram: {
+        title: "Sync State Flow (v2.4)",
+        lines: [
+          "┌────────────┐   enqueue    ┌────────────┐",
+          "│    IDLE    │ ───────────► │   SYNCING  │",
+          "└────────────┘              └─────┬──────┘",
+          "       ▲                          │ timeout / 5xx",
+          "       │ ack_ok                   ▼",
+          "┌──────┴─────┐  retry_due   ┌────────────┐",
+          "│  COMPLETE  │ ◄─────────── │  BACKOFF   │",
+          "└────────────┘              └────────────┘",
+        ],
+      },
+      callout: {
+        title: "Design Note",
+        lines: ["`BACKOFF` 狀態必須保留前一筆 `ack_seq`，避免重新連線時重複寫入同一批事件。"],
+      },
+    },
+    "artifact-doc": {
+      topPill: "Created artifact release_checklist.md ›",
+      headings: ["整理重點", "部署順序與回滾策略", "注意事項"],
+      links: ["CHANGELOG.md:14", "deploy.yml:72"],
+      codes: ["v2.4.2", "smoke-test", "rollback", "feature_flag"],
+      artifact: {
+        title: "release_checklist_v2.4.md",
+        subtitle: "Markdown · 86 lines · v2",
+        preview: [
+          "# Release Checklist — v2.4.2",
+          "- [x] All unit & integration checks green",
+          "- [x] Backward-compatible config migration verified",
+          "- [ ] Monitor p95 latency for 30m post-deploy",
+          "- [ ] Flip feature_flag to 100% after smoke test",
+        ].join("\n"),
+      },
+      callout: {
+        title: "Rollout Window",
+        lines: ["建議於低峰時段先切 10% 流量觀察 15 分鐘，確認錯誤率無異常後再全量發布。"],
+      },
+    },
+    "metrics-kpi": {
+      topPill: "Queried telemetry snapshot (last 24h) ›",
+      headings: ["指標趨勢分析", "異常區間與對照說明", "後續監控建議"],
+      links: ["metrics_collector.py:64", "dashboard.ts:210"],
+      codes: ["p95_latency", "error_rate", "cache_hit", "RSS"],
+      kpis: [
+        { label: "p95 Latency", value: "42 ms", delta: "▼ 18%", tone: "ok" },
+        { label: "Cache Hit", value: "96.4%", delta: "▲ 2.1%", tone: "ok" },
+        { label: "Error Rate", value: "0.18%", delta: "⚠ +0.06%", tone: "warn" },
+        { label: "Avg RSS", value: "92 MB", delta: "STABLE", tone: "info" },
+      ],
+      callout: {
+        title: "Benchmark Note",
+        lines: ["整體延遲與快取命中率皆優於基準值；建議持續觀察 `0.18%` 逾時重試比例是否來自外部端點尖峰。"],
+      },
+    },
+    "timeline-incident": {
+      topPill: "Reconstructed event timeline from 3 logs ›",
+      headings: ["事件脈絡整理", "根因判定與恢復驗證", "預防措施"],
+      links: ["event_log.py:129", "healthcheck.py:45"],
+      codes: ["TIMEOUT_RETRY", "ACK_OK", "grace_period"],
+      timeline: {
+        title: "Event Trace · Session #482",
+        meta: "UTC+8",
+        events: [
+          { time: "14:02:18", tone: "info", msg: "Client session connected; negotiated protocol v2.4." },
+          { time: "14:05:09", tone: "warn", msg: "No signal window detected (3 consecutive heartbeats missed)." },
+          { time: "14:05:11", tone: "err", msg: "Upstream retry limit reached; fallback flag cleared prematurely." },
+          { time: "14:05:19", tone: "info", msg: "Re-sync triggered with last acknowledged sequence number." },
+          { time: "14:05:24", tone: "ok", msg: "Session recovered; metrics stream returned to steady state." },
+        ],
+      },
+    },
+    "json-payload": {
+      topPill: "Inspected protocol payload schema ›",
+      headings: ["欄位定義說明", "邊界條件檢查", "相容性注意事項"],
+      links: ["payload_schema.py:38", "serializer.ts:91"],
+      codes: ["protocol_ver", "seq_id", "keep_alive", "status"],
+      payload: {
+        method: "POST",
+        endpoint: "/v2/sync/heartbeat",
+        status: "200 OK · 14ms",
+        lines: [
+          "{",
+          '  "session_id": "sess_94a1c8e2",',
+          '  "protocol_ver": "2.4.2",',
+          '  "seq_id": 10842,',
+          '  "keep_alive": true,',
+          '  "metrics": {',
+          '    "latency_ms": 14,',
+          '    "retry_count": 0,',
+          '    "status": "CONNECTED"',
+          "  }",
+          "}",
+        ],
+      },
+    },
+    "decision-matrix": {
+      topPill: "Compared 2 implementation options ›",
+      headings: ["方案權衡說明", "影響範圍評估", "建議落地順序"],
+      links: ["adapter_base.py:55", "config_defaults.yaml:18"],
+      codes: ["Option A", "Option B", "feature_flag", "rollback"],
+      options: [
+        {
+          title: "Option A · Preserve State Flag",
+          sub: "Minimal patch in handler",
+          recommended: true,
+          points: [
+            "Only touches 1 branch in retry handler",
+            "Zero protocol schema breaking changes",
+            "Easy regression coverage & fast rollback",
+          ],
+        },
+        {
+          title: "Option B · Extend Grace Window",
+          sub: "Timer-based debounce layer",
+          recommended: false,
+          points: [
+            "Handles brief RF dropouts uniformly",
+            "Requires tuning per device profile",
+            "Delays real disconnect detection by 2–5s",
+          ],
+        },
+      ],
+      callout: {
+        title: "Recommendation",
+        lines: ["建議先採用 **Option A** 快速止血並補上單元測試；若後續壓測仍出現抖動，再評估導入 **Option B** 的可調式寬限期。"],
       },
     },
   };
@@ -1928,6 +2493,857 @@
     }
   }
 
+  function createMcpCardElement(cardSpec, pack) {
+    const card = document.createElement("div");
+    card.className = "mcp-tool-card";
+    const rows = Array.isArray(cardSpec && cardSpec.rows) ? cardSpec.rows : [];
+    const isCollapsedOnly = Boolean(cardSpec && cardSpec.collapsed) || rows.length === 0;
+
+    const header = document.createElement("div");
+    header.className = "mcp-card-header" + (isCollapsedOnly ? " is-static" : "");
+
+    const left = document.createElement("div");
+    left.className = "mcp-card-header-left";
+    const provIcon = document.createElement("span");
+    provIcon.className = "mcp-provider-icon";
+    provIcon.innerHTML =
+      '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7.2 12.6L2.5 21h5.1l2.8-5-3.2-3.4zm5.1-9.6L8.8 9.2l5.8 11.8H20L12.3 3z"/></svg>';
+    const titleSpan = document.createElement("span");
+    titleSpan.className = "mcp-card-title";
+    titleSpan.textContent = (cardSpec && cardSpec.title) || (pack && pack.toolTitle) || "Search issues using query";
+    const provSpan = document.createElement("span");
+    provSpan.className = "mcp-card-provider";
+    provSpan.textContent = `· ${(cardSpec && cardSpec.provider) || (pack && pack.provider) || "Issue Tracker MCP"}`;
+    const infoDot = document.createElement("span");
+    infoDot.className = "mcp-info-dot";
+    infoDot.textContent = "i";
+    left.appendChild(provIcon);
+    left.appendChild(titleSpan);
+    left.appendChild(provSpan);
+    left.appendChild(infoDot);
+
+    const right = document.createElement("div");
+    right.className = "mcp-card-header-right";
+    right.innerHTML =
+      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>' +
+      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>';
+
+    header.appendChild(left);
+    header.appendChild(right);
+    card.appendChild(header);
+
+    if (isCollapsedOnly) {
+      return card;
+    }
+
+    const body = document.createElement("div");
+    body.className = "mcp-card-body";
+
+    const bar = document.createElement("div");
+    bar.className = "mcp-results-bar";
+    const barLeft = document.createElement("div");
+    barLeft.className = "mcp-results-title-wrap";
+    const badge = document.createElement("span");
+    badge.className = "mcp-results-badge-icon";
+    badge.innerHTML =
+      '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12.2 2.2l-1.9 1.9 7.6 7.6-7.6 7.6 1.9 1.9 9.5-9.5-9.5-9.5zm-4.6 4.6L5.7 8.7 11 14l-5.3 5.3 1.9 1.9 7.2-7.2-7.2-7.2z"/></svg>';
+    const barTitle = document.createElement("span");
+    barTitle.textContent = (cardSpec && cardSpec.resultsLabel) || "Search results";
+    barLeft.appendChild(badge);
+    barLeft.appendChild(barTitle);
+
+    const barMeta = document.createElement("div");
+    barMeta.className = "mcp-results-meta";
+    const refreshWrap = document.createElement("span");
+    refreshWrap.className = "mcp-results-refresh";
+    refreshWrap.innerHTML =
+      'Just now <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>';
+    barMeta.appendChild(refreshWrap);
+    if (cardSpec && cardSpec.warn) {
+      const warn = document.createElement("span");
+      warn.className = "mcp-warn-diamond";
+      warn.innerHTML =
+        '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L2 12l10 10 10-10L12 2zm1 14h-2v-2h2v2zm0-4h-2V7h2v5z"/></svg>';
+      barMeta.appendChild(warn);
+    }
+
+    bar.appendChild(barLeft);
+    bar.appendChild(barMeta);
+    body.appendChild(bar);
+
+    const list = document.createElement("div");
+    list.className = "mcp-results-list";
+
+    for (const r of rows) {
+      const rowEl = document.createElement("div");
+      rowEl.className = "mcp-issue-row";
+
+      if (r.checked) {
+        const chk = document.createElement("span");
+        chk.className = "mcp-issue-check";
+        chk.innerHTML =
+          '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+        rowEl.appendChild(chk);
+      } else {
+        const sp = document.createElement("span");
+        sp.className = "mcp-issue-spacer";
+        rowEl.appendChild(sp);
+      }
+
+      const keyEl = document.createElement("span");
+      keyEl.className = "mcp-issue-key";
+      keyEl.textContent = r.key || "";
+      rowEl.appendChild(keyEl);
+
+      const sumEl = document.createElement("span");
+      sumEl.className = "mcp-issue-summary";
+      sumEl.textContent = r.summary || "";
+      rowEl.appendChild(sumEl);
+
+      const tone = r.tone || "new-outline";
+      const pill = document.createElement("span");
+      pill.className = `mcp-status-pill mcp-status-${tone}`;
+      if (tone === "progress" || tone === "new-outline") {
+        const dot = document.createElement("span");
+        dot.className = "mcp-status-dot";
+        pill.appendChild(dot);
+      }
+      pill.appendChild(document.createTextNode(r.status || "NEW"));
+      rowEl.appendChild(pill);
+
+      const av = document.createElement("span");
+      av.className = "mcp-avatar" + (r.warm ? " warm" : "");
+      if (r.avatar) {
+        av.textContent = r.avatar;
+      } else {
+        av.innerHTML =
+          '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M5 20c0-3.5 3.1-6 7-6s7 2.5 7 6"/></svg>';
+      }
+      rowEl.appendChild(av);
+
+      list.appendChild(rowEl);
+    }
+
+    body.appendChild(list);
+
+    const footer = document.createElement("div");
+    footer.className = "mcp-card-footer";
+    footer.textContent = (cardSpec && cardSpec.footerText) || (pack && pack.footerText) || "Open in Tracker";
+    body.appendChild(footer);
+
+    card.appendChild(body);
+    header.addEventListener("click", () => {
+      body.classList.toggle("hidden");
+    });
+
+    return card;
+  }
+
+  function renderMcpJiraCardsTemplate(bodyEl, paras, rng, isRich) {
+    const pack = getTemplatePack("mcp-jira-cards");
+    const cards = Array.isArray(pack.cards) ? pack.cards : [];
+    let cardIdx = 0;
+
+    if (isRich && pack.topPill) {
+      bodyEl.appendChild(createToolPillElement(pack.topPill));
+    }
+    if (isRich && cardIdx < cards.length) {
+      bodyEl.appendChild(createMcpCardElement(cards[cardIdx++], pack));
+    }
+
+    const totalParas = paras.length;
+    const targetSections = Math.max(1, Math.min(totalParas, Math.max(cards.length - cardIdx + 1, 2)));
+    const chunkBase = Math.max(1, Math.floor(totalParas / targetSections));
+    let i = 0;
+    let secIdx = 0;
+
+    while (i < totalParas) {
+      if (secIdx > 0 && secIdx % 2 === 1 && Array.isArray(pack.headings) && pack.headings.length > 0) {
+        const hText = pack.headings[Math.floor(secIdx / 2) % pack.headings.length];
+        bodyEl.appendChild(makeClaudeHeading(hText));
+      }
+
+      const maxTake = totalParas - i;
+      const take =
+        cardIdx < cards.length
+          ? Math.min(maxTake, Math.max(1, Math.min(5, chunkBase)))
+          : Math.min(maxTake, 3 + Math.floor(rng() * 3));
+
+      if (secIdx === 1 && take >= 2) {
+        const ul = document.createElement("ul");
+        ul.className = "claude-list";
+        for (let k = 0; k < take; k++) {
+          const li = document.createElement("li");
+          appendDecoratedParagraph(li, paras[i + k], rng, pack, k === 0);
+          ul.appendChild(li);
+        }
+        bodyEl.appendChild(ul);
+      } else {
+        for (let k = 0; k < take; k++) {
+          const p = document.createElement("p");
+          appendDecoratedParagraph(p, paras[i + k], rng, pack, k === 0);
+          bodyEl.appendChild(p);
+        }
+      }
+
+      i += take;
+      secIdx += 1;
+
+      if (isRich && cardIdx < cards.length) {
+        bodyEl.appendChild(createMcpCardElement(cards[cardIdx++], pack));
+      }
+    }
+
+    while (isRich && cardIdx < cards.length) {
+      bodyEl.appendChild(createMcpCardElement(cards[cardIdx++], pack));
+    }
+
+    if (isRich) {
+      bodyEl.appendChild(createMsgActionsElement("Just now"));
+    }
+  }
+
+  function createTerminalCardElement(spec) {
+    const card = document.createElement("div");
+    card.className = "claude-term-card";
+    const hdr = document.createElement("div");
+    hdr.className = "claude-term-header";
+    const cmd = document.createElement("span");
+    cmd.className = "claude-term-cmd";
+    cmd.textContent = (spec && spec.cmd) || "pytest -q";
+    const exit = document.createElement("span");
+    exit.className = "claude-term-exit";
+    exit.textContent = `Exit ${spec && spec.exitCode !== undefined ? spec.exitCode : 0}`;
+    hdr.appendChild(cmd);
+    hdr.appendChild(exit);
+    card.appendChild(hdr);
+
+    const body = document.createElement("div");
+    body.className = "claude-term-body";
+    for (const line of (spec && spec.lines) || []) {
+      const div = document.createElement("div");
+      const tone = typeof line === "object" && line.tone ? ` term-${line.tone}` : "";
+      div.className = `claude-term-line${tone}`;
+      div.textContent = typeof line === "object" ? line.text || "" : String(line);
+      body.appendChild(div);
+    }
+    card.appendChild(body);
+    return card;
+  }
+
+  function createFilesSummaryCardElement(spec) {
+    const card = document.createElement("div");
+    card.className = "claude-files-card";
+    const hdr = document.createElement("div");
+    hdr.className = "claude-files-header";
+    const t = document.createElement("span");
+    t.textContent = (spec && spec.title) || "Changed files";
+    const meta = document.createElement("span");
+    meta.className = "claude-files-header-meta";
+    meta.textContent = (spec && spec.summary) || "";
+    hdr.appendChild(t);
+    hdr.appendChild(meta);
+    card.appendChild(hdr);
+
+    for (const f of (spec && spec.files) || []) {
+      const row = document.createElement("div");
+      row.className = "claude-file-row";
+      const pathEl = document.createElement("span");
+      pathEl.className = "claude-file-path";
+      pathEl.textContent = f.path || "";
+
+      const stats = document.createElement("span");
+      stats.className = "claude-file-stats";
+      const addNum = Number(f.add || 0);
+      const delNum = Number(f.del || 0);
+      if (addNum > 0) {
+        const a = document.createElement("span");
+        a.className = "code-diff-add";
+        a.textContent = `+${addNum}`;
+        stats.appendChild(a);
+      }
+      if (delNum > 0) {
+        const d = document.createElement("span");
+        d.className = "code-diff-del";
+        d.textContent = `-${delNum}`;
+        stats.appendChild(d);
+      }
+      const pips = document.createElement("span");
+      pips.className = "claude-diff-pips";
+      const total = Math.max(1, addNum + delNum);
+      const addPips = Math.round((addNum / total) * 5);
+      const delPips = Math.min(5 - addPips, Math.round((delNum / total) * 5));
+      for (let i = 0; i < 5; i++) {
+        const p = document.createElement("span");
+        p.className = i < addPips ? "pip-add" : i < addPips + delPips ? "pip-del" : "pip-empty";
+        pips.appendChild(p);
+      }
+      stats.appendChild(pips);
+
+      row.appendChild(pathEl);
+      row.appendChild(stats);
+      card.appendChild(row);
+    }
+    return card;
+  }
+
+  function createDiagramCardElement(spec) {
+    const card = document.createElement("div");
+    card.className = "claude-diagram-card";
+    const hdr = document.createElement("div");
+    hdr.className = "claude-diagram-header";
+    hdr.textContent = (spec && spec.title) || "Architecture Flow";
+    card.appendChild(hdr);
+
+    const pre = document.createElement("div");
+    pre.className = "claude-diagram-pre";
+    for (const line of (spec && spec.lines) || []) {
+      const div = document.createElement("div");
+      div.className = "claude-diagram-line";
+      div.textContent = line;
+      pre.appendChild(div);
+    }
+    card.appendChild(pre);
+    return card;
+  }
+
+  function createArtifactCardElement(spec) {
+    const card = document.createElement("div");
+    card.className = "claude-artifact-card";
+    const hdr = document.createElement("div");
+    hdr.className = "claude-artifact-header";
+
+    const ico = document.createElement("div");
+    ico.className = "claude-artifact-icon";
+    ico.innerHTML =
+      '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>';
+
+    const meta = document.createElement("div");
+    meta.className = "claude-artifact-meta";
+    const title = document.createElement("div");
+    title.className = "claude-artifact-title";
+    title.textContent = (spec && spec.title) || "summary_report.md";
+    const sub = document.createElement("div");
+    sub.className = "claude-artifact-sub";
+    sub.textContent = (spec && spec.subtitle) || "Markdown · v1";
+    meta.appendChild(title);
+    meta.appendChild(sub);
+
+    const btn = document.createElement("span");
+    btn.className = "claude-artifact-btn";
+    btn.textContent = "Preview ⌄";
+
+    hdr.appendChild(ico);
+    hdr.appendChild(meta);
+    hdr.appendChild(btn);
+    card.appendChild(hdr);
+
+    if (spec && spec.preview) {
+      const prev = document.createElement("div");
+      prev.className = "claude-artifact-preview hidden";
+      prev.textContent = Array.isArray(spec.preview) ? spec.preview.join("\n") : String(spec.preview);
+      card.appendChild(prev);
+      hdr.addEventListener("click", () => {
+        const hidden = prev.classList.toggle("hidden");
+        btn.textContent = hidden ? "Preview ⌄" : "Hide ⌃";
+      });
+    }
+    return card;
+  }
+
+  function createCalloutElement(spec) {
+    const box = document.createElement("div");
+    box.className = "claude-callout";
+    if (spec && spec.title) {
+      const t = document.createElement("div");
+      t.className = "claude-callout-title";
+      t.textContent = spec.title;
+      box.appendChild(t);
+    }
+    for (const line of (spec && spec.lines) || []) {
+      const p = document.createElement("p");
+      appendRichInline(p, line);
+      box.appendChild(p);
+    }
+    return box;
+  }
+
+  function renderTerminalLogTemplate(bodyEl, paras, rng, isRich) {
+    const pack = getTemplatePack("terminal-log");
+    const terms = Array.isArray(pack.terminals) ? pack.terminals : [];
+    let tIdx = 0;
+
+    if (isRich && pack.topPill) {
+      bodyEl.appendChild(createToolPillElement(pack.topPill));
+    }
+    if (isRich && tIdx < terms.length) {
+      bodyEl.appendChild(createTerminalCardElement(terms[tIdx++]));
+    }
+
+    let i = 0;
+    let secIdx = 0;
+    while (i < paras.length) {
+      if (secIdx > 0 && Array.isArray(pack.headings) && pack.headings.length > 0) {
+        bodyEl.appendChild(makeClaudeHeading(pack.headings[(secIdx - 1) % pack.headings.length]));
+      }
+      const take = Math.min(paras.length - i, 3 + Math.floor(rng() * 3));
+      for (let k = 0; k < take; k++) {
+        const p = document.createElement("p");
+        appendDecoratedParagraph(p, paras[i + k], rng, pack, k === 0);
+        bodyEl.appendChild(p);
+      }
+      i += take;
+      secIdx += 1;
+      if (isRich && tIdx < terms.length && (secIdx >= 2 || i >= paras.length)) {
+        bodyEl.appendChild(createTerminalCardElement(terms[tIdx++]));
+      }
+    }
+    while (isRich && tIdx < terms.length) {
+      bodyEl.appendChild(createTerminalCardElement(terms[tIdx++]));
+    }
+    if (isRich) bodyEl.appendChild(createMsgActionsElement("Just now"));
+  }
+
+  function renderPrChecklistTemplate(bodyEl, paras, rng, isRich) {
+    const pack = getTemplatePack("pr-checklist");
+    if (isRich && pack.topPill) {
+      bodyEl.appendChild(createToolPillElement(pack.topPill));
+    }
+    if (isRich && pack.filesCard) {
+      bodyEl.appendChild(createFilesSummaryCardElement(pack.filesCard));
+    }
+    if (isRich && pack.callout) {
+      bodyEl.appendChild(createCalloutElement(pack.callout));
+    }
+
+    const badges = Array.isArray(pack.badges) && pack.badges.length > 0 ? pack.badges : ["P1", "P2", "Nit"];
+    let i = 0;
+    let secIdx = 0;
+    let badgeIdx = 0;
+    while (i < paras.length) {
+      if (Array.isArray(pack.headings) && pack.headings.length > 0) {
+        bodyEl.appendChild(makeClaudeHeading(pack.headings[secIdx % pack.headings.length]));
+      }
+      const take = Math.min(paras.length - i, 3 + Math.floor(rng() * 3));
+      if (secIdx % 2 === 0) {
+        const ul = document.createElement("ul");
+        ul.className = "claude-list";
+        for (let k = 0; k < take; k++) {
+          const li = document.createElement("li");
+          if (isRich && badgeIdx < 4 && (k === 0 || rng() < 0.45)) {
+            const label = badges[badgeIdx++ % badges.length];
+            const b = document.createElement("span");
+            const cls = label.toLowerCase() === "p1" ? "sev-p1" : label.toLowerCase() === "p2" ? "sev-p2" : "sev-nit";
+            b.className = `claude-sev-badge ${cls}`;
+            b.textContent = label;
+            li.appendChild(b);
+          }
+          appendDecoratedParagraph(li, paras[i + k], rng, pack, k === 0);
+          ul.appendChild(li);
+        }
+        bodyEl.appendChild(ul);
+      } else {
+        for (let k = 0; k < take; k++) {
+          const p = document.createElement("p");
+          appendDecoratedParagraph(p, paras[i + k], rng, pack, k === 0);
+          bodyEl.appendChild(p);
+        }
+      }
+      i += take;
+      secIdx += 1;
+    }
+    if (isRich) bodyEl.appendChild(createMsgActionsElement("Just now"));
+  }
+
+  function renderArchDiagramTemplate(bodyEl, paras, rng, isRich) {
+    const pack = getTemplatePack("arch-diagram");
+    if (isRich && pack.topPill) {
+      bodyEl.appendChild(createToolPillElement(pack.topPill));
+    }
+    if (isRich && pack.diagram) {
+      bodyEl.appendChild(createDiagramCardElement(pack.diagram));
+    }
+
+    let i = 0;
+    let secIdx = 0;
+    let placedCallout = false;
+    while (i < paras.length) {
+      if (Array.isArray(pack.headings) && pack.headings.length > 0) {
+        bodyEl.appendChild(makeClaudeHeading(pack.headings[secIdx % pack.headings.length]));
+      }
+      const take = Math.min(paras.length - i, 3 + Math.floor(rng() * 3));
+      if (secIdx === 0) {
+        const ol = document.createElement("ol");
+        ol.className = "claude-ol";
+        for (let k = 0; k < take; k++) {
+          const li = document.createElement("li");
+          appendDecoratedParagraph(li, paras[i + k], rng, pack, k === 0);
+          ol.appendChild(li);
+        }
+        bodyEl.appendChild(ol);
+      } else {
+        for (let k = 0; k < take; k++) {
+          const p = document.createElement("p");
+          appendDecoratedParagraph(p, paras[i + k], rng, pack, k === 0);
+          bodyEl.appendChild(p);
+        }
+      }
+      i += take;
+      secIdx += 1;
+      if (isRich && !placedCallout && pack.callout && (secIdx >= 1 || i >= paras.length)) {
+        bodyEl.appendChild(createCalloutElement(pack.callout));
+        placedCallout = true;
+      }
+    }
+    if (isRich && !placedCallout && pack.callout) {
+      bodyEl.appendChild(createCalloutElement(pack.callout));
+    }
+    if (isRich) bodyEl.appendChild(createMsgActionsElement("Just now"));
+  }
+
+  function renderArtifactDocTemplate(bodyEl, paras, rng, isRich) {
+    const pack = getTemplatePack("artifact-doc");
+    if (isRich && pack.topPill) {
+      bodyEl.appendChild(createToolPillElement(pack.topPill));
+    }
+    if (isRich && pack.artifact) {
+      bodyEl.appendChild(createArtifactCardElement(pack.artifact));
+    }
+
+    let i = 0;
+    let secIdx = 0;
+    let placedCallout = false;
+    while (i < paras.length) {
+      if (secIdx > 0 && Array.isArray(pack.headings) && pack.headings.length > 0) {
+        bodyEl.appendChild(makeClaudeHeading(pack.headings[(secIdx - 1) % pack.headings.length]));
+      }
+      const take = Math.min(paras.length - i, 3 + Math.floor(rng() * 3));
+      for (let k = 0; k < take; k++) {
+        const p = document.createElement("p");
+        appendDecoratedParagraph(p, paras[i + k], rng, pack, k === 0);
+        bodyEl.appendChild(p);
+      }
+      i += take;
+      secIdx += 1;
+      if (isRich && !placedCallout && pack.callout && (secIdx >= 2 || i >= paras.length)) {
+        bodyEl.appendChild(createCalloutElement(pack.callout));
+        placedCallout = true;
+      }
+    }
+    if (isRich && !placedCallout && pack.callout) {
+      bodyEl.appendChild(createCalloutElement(pack.callout));
+    }
+    if (isRich) bodyEl.appendChild(createMsgActionsElement("Just now"));
+  }
+
+  function createKpiGridElement(items) {
+    const grid = document.createElement("div");
+    grid.className = "claude-kpi-grid";
+    for (const item of items || []) {
+      const card = document.createElement("div");
+      card.className = "claude-kpi-card";
+      const lbl = document.createElement("div");
+      lbl.className = "claude-kpi-label";
+      lbl.textContent = item.label || "";
+      const val = document.createElement("div");
+      val.className = "claude-kpi-val";
+      val.textContent = item.value || "";
+      card.appendChild(lbl);
+      card.appendChild(val);
+      if (item.delta) {
+        const delta = document.createElement("div");
+        const tone = item.tone || "info";
+        delta.className = `claude-kpi-delta delta-${tone}`;
+        delta.textContent = item.delta;
+        card.appendChild(delta);
+      }
+      grid.appendChild(card);
+    }
+    return grid;
+  }
+
+  function createTimelineElement(spec) {
+    const box = document.createElement("div");
+    box.className = "claude-timeline";
+    const hdr = document.createElement("div");
+    hdr.className = "claude-tl-header";
+    const title = document.createElement("span");
+    title.textContent = (spec && spec.title) || "Event Timeline";
+    hdr.appendChild(title);
+    if (spec && spec.meta) {
+      const m = document.createElement("span");
+      m.style.color = "#87857f";
+      m.style.fontWeight = "400";
+      m.textContent = spec.meta;
+      hdr.appendChild(m);
+    }
+    box.appendChild(hdr);
+
+    const list = document.createElement("div");
+    list.className = "claude-tl-list";
+    for (const ev of (spec && spec.events) || []) {
+      const item = document.createElement("div");
+      item.className = "claude-tl-item";
+      const t = document.createElement("span");
+      t.className = "claude-tl-time";
+      t.textContent = ev.time || "";
+      const dot = document.createElement("span");
+      dot.className = `claude-tl-dot tl-${ev.tone || "info"}`;
+      const msg = document.createElement("span");
+      msg.className = "claude-tl-msg";
+      msg.textContent = ev.msg || "";
+      item.appendChild(t);
+      item.appendChild(dot);
+      item.appendChild(msg);
+      list.appendChild(item);
+    }
+    box.appendChild(list);
+    return box;
+  }
+
+  function appendJsonHighlightedLine(container, line) {
+    const str = String(line || "");
+    const mKey = str.match(/^(\s*)("[^"]+")(\s*:\s*)(.*)$/);
+    if (!mKey) {
+      container.textContent = str;
+      return;
+    }
+    container.appendChild(document.createTextNode(mKey[1]));
+    const k = document.createElement("span");
+    k.className = "json-key";
+    k.textContent = mKey[2];
+    container.appendChild(k);
+    container.appendChild(document.createTextNode(mKey[3]));
+
+    const rest = mKey[4];
+    const mStr = rest.match(/^("(?:[^"\\]|\\.)*")([,]?)$/);
+    const mNum = rest.match(/^(-?\d+(?:\.\d+)?)([,]?)$/);
+    const mBool = rest.match(/^(true|false|null)([,]?)$/);
+    if (mStr) {
+      const v = document.createElement("span");
+      v.className = "json-str";
+      v.textContent = mStr[1];
+      container.appendChild(v);
+      if (mStr[2]) container.appendChild(document.createTextNode(mStr[2]));
+    } else if (mNum) {
+      const v = document.createElement("span");
+      v.className = "json-num";
+      v.textContent = mNum[1];
+      container.appendChild(v);
+      if (mNum[2]) container.appendChild(document.createTextNode(mNum[2]));
+    } else if (mBool) {
+      const v = document.createElement("span");
+      v.className = "json-bool";
+      v.textContent = mBool[1];
+      container.appendChild(v);
+      if (mBool[2]) container.appendChild(document.createTextNode(mBool[2]));
+    } else {
+      container.appendChild(document.createTextNode(rest));
+    }
+  }
+
+  function createJsonCardElement(spec) {
+    const card = document.createElement("div");
+    card.className = "claude-json-card";
+    const hdr = document.createElement("div");
+    hdr.className = "claude-json-header";
+
+    const ep = document.createElement("span");
+    ep.className = "claude-json-endpoint";
+    const method = document.createElement("span");
+    method.className = "claude-json-method";
+    method.textContent = (spec && spec.method) || "GET";
+    const path = document.createElement("span");
+    path.textContent = (spec && spec.endpoint) || "/api/status";
+    ep.appendChild(method);
+    ep.appendChild(path);
+
+    const status = document.createElement("span");
+    status.className = "claude-json-status";
+    status.textContent = (spec && spec.status) || "200 OK";
+
+    hdr.appendChild(ep);
+    hdr.appendChild(status);
+    card.appendChild(hdr);
+
+    const body = document.createElement("div");
+    body.className = "claude-json-body";
+    for (const ln of (spec && spec.lines) || []) {
+      const div = document.createElement("div");
+      div.className = "claude-json-line";
+      appendJsonHighlightedLine(div, ln);
+      body.appendChild(div);
+    }
+    card.appendChild(body);
+    return card;
+  }
+
+  function createCompareGridElement(options) {
+    const grid = document.createElement("div");
+    grid.className = "claude-compare-grid";
+    for (const opt of options || []) {
+      const card = document.createElement("div");
+      card.className = "claude-compare-card" + (opt.recommended ? " is-rec" : "");
+      const head = document.createElement("div");
+      head.className = "claude-compare-head";
+      const t = document.createElement("span");
+      t.className = "claude-compare-title";
+      t.textContent = opt.title || "";
+      head.appendChild(t);
+      if (opt.recommended) {
+        const pill = document.createElement("span");
+        pill.className = "claude-rec-pill";
+        pill.textContent = "Recommended";
+        head.appendChild(pill);
+      }
+      card.appendChild(head);
+      if (opt.sub) {
+        const sub = document.createElement("div");
+        sub.className = "claude-compare-sub";
+        sub.textContent = opt.sub;
+        card.appendChild(sub);
+      }
+      if (Array.isArray(opt.points) && opt.points.length > 0) {
+        const ul = document.createElement("ul");
+        ul.className = "claude-compare-list";
+        for (const pt of opt.points) {
+          const li = document.createElement("li");
+          li.textContent = pt;
+          ul.appendChild(li);
+        }
+        card.appendChild(ul);
+      }
+      grid.appendChild(card);
+    }
+    return grid;
+  }
+
+  function renderMetricsKpiTemplate(bodyEl, paras, rng, isRich) {
+    const pack = getTemplatePack("metrics-kpi");
+    if (isRich && pack.topPill) bodyEl.appendChild(createToolPillElement(pack.topPill));
+    if (isRich && Array.isArray(pack.kpis)) bodyEl.appendChild(createKpiGridElement(pack.kpis));
+
+    let i = 0;
+    let secIdx = 0;
+    let placedCallout = false;
+    while (i < paras.length) {
+      if (Array.isArray(pack.headings) && pack.headings.length > 0) {
+        bodyEl.appendChild(makeClaudeHeading(pack.headings[secIdx % pack.headings.length]));
+      }
+      const take = Math.min(paras.length - i, 3 + Math.floor(rng() * 3));
+      for (let k = 0; k < take; k++) {
+        const p = document.createElement("p");
+        appendDecoratedParagraph(p, paras[i + k], rng, pack, k === 0);
+        bodyEl.appendChild(p);
+      }
+      i += take;
+      secIdx += 1;
+      if (isRich && !placedCallout && pack.callout && (secIdx >= 1 || i >= paras.length)) {
+        bodyEl.appendChild(createCalloutElement(pack.callout));
+        placedCallout = true;
+      }
+    }
+    if (isRich && !placedCallout && pack.callout) bodyEl.appendChild(createCalloutElement(pack.callout));
+    if (isRich) bodyEl.appendChild(createMsgActionsElement("Just now"));
+  }
+
+  function renderTimelineIncidentTemplate(bodyEl, paras, rng, isRich) {
+    const pack = getTemplatePack("timeline-incident");
+    if (isRich && pack.topPill) bodyEl.appendChild(createToolPillElement(pack.topPill));
+    if (isRich && pack.timeline) bodyEl.appendChild(createTimelineElement(pack.timeline));
+
+    let i = 0;
+    let secIdx = 0;
+    while (i < paras.length) {
+      if (Array.isArray(pack.headings) && pack.headings.length > 0) {
+        bodyEl.appendChild(makeClaudeHeading(pack.headings[secIdx % pack.headings.length]));
+      }
+      const take = Math.min(paras.length - i, 3 + Math.floor(rng() * 3));
+      if (secIdx === 1) {
+        const ul = document.createElement("ul");
+        ul.className = "claude-list";
+        for (let k = 0; k < take; k++) {
+          const li = document.createElement("li");
+          appendDecoratedParagraph(li, paras[i + k], rng, pack, k === 0);
+          ul.appendChild(li);
+        }
+        bodyEl.appendChild(ul);
+      } else {
+        for (let k = 0; k < take; k++) {
+          const p = document.createElement("p");
+          appendDecoratedParagraph(p, paras[i + k], rng, pack, k === 0);
+          bodyEl.appendChild(p);
+        }
+      }
+      i += take;
+      secIdx += 1;
+    }
+    if (isRich) bodyEl.appendChild(createMsgActionsElement("Just now"));
+  }
+
+  function renderJsonPayloadTemplate(bodyEl, paras, rng, isRich) {
+    const pack = getTemplatePack("json-payload");
+    if (isRich && pack.topPill) bodyEl.appendChild(createToolPillElement(pack.topPill));
+    if (isRich && pack.payload) bodyEl.appendChild(createJsonCardElement(pack.payload));
+
+    let i = 0;
+    let secIdx = 0;
+    while (i < paras.length) {
+      if (Array.isArray(pack.headings) && pack.headings.length > 0) {
+        bodyEl.appendChild(makeClaudeHeading(pack.headings[secIdx % pack.headings.length]));
+      }
+      const take = Math.min(paras.length - i, 3 + Math.floor(rng() * 3));
+      if (secIdx === 0 && take >= 2) {
+        const ol = document.createElement("ol");
+        ol.className = "claude-ol";
+        for (let k = 0; k < take; k++) {
+          const li = document.createElement("li");
+          appendDecoratedParagraph(li, paras[i + k], rng, pack, k === 0);
+          ol.appendChild(li);
+        }
+        bodyEl.appendChild(ol);
+      } else {
+        for (let k = 0; k < take; k++) {
+          const p = document.createElement("p");
+          appendDecoratedParagraph(p, paras[i + k], rng, pack, k === 0);
+          bodyEl.appendChild(p);
+        }
+      }
+      i += take;
+      secIdx += 1;
+    }
+    if (isRich) bodyEl.appendChild(createMsgActionsElement("Just now"));
+  }
+
+  function renderDecisionMatrixTemplate(bodyEl, paras, rng, isRich) {
+    const pack = getTemplatePack("decision-matrix");
+    if (isRich && pack.topPill) bodyEl.appendChild(createToolPillElement(pack.topPill));
+    if (isRich && Array.isArray(pack.options)) bodyEl.appendChild(createCompareGridElement(pack.options));
+
+    let i = 0;
+    let secIdx = 0;
+    let placedCallout = false;
+    while (i < paras.length) {
+      if (Array.isArray(pack.headings) && pack.headings.length > 0) {
+        bodyEl.appendChild(makeClaudeHeading(pack.headings[secIdx % pack.headings.length]));
+      }
+      const take = Math.min(paras.length - i, 3 + Math.floor(rng() * 3));
+      for (let k = 0; k < take; k++) {
+        const p = document.createElement("p");
+        appendDecoratedParagraph(p, paras[i + k], rng, pack, k === 0);
+        bodyEl.appendChild(p);
+      }
+      i += take;
+      secIdx += 1;
+      if (isRich && !placedCallout && pack.callout && (secIdx >= 1 || i >= paras.length)) {
+        bodyEl.appendChild(createCalloutElement(pack.callout));
+        placedCallout = true;
+      }
+    }
+    if (isRich && !placedCallout && pack.callout) bodyEl.appendChild(createCalloutElement(pack.callout));
+    if (isRich) bodyEl.appendChild(createMsgActionsElement("Just now"));
+  }
+
   function renderClaudeFormattedBody(bodyEl, ch, mode) {
     bodyEl.innerHTML = "";
     const paras = ch.paragraphs || [];
@@ -1969,6 +3385,33 @@
         break;
       case "status-matrix":
         renderStatusMatrixTemplate(bodyEl, paras, rng, isRich);
+        break;
+      case "mcp-jira-cards":
+        renderMcpJiraCardsTemplate(bodyEl, paras, rng, isRich);
+        break;
+      case "terminal-log":
+        renderTerminalLogTemplate(bodyEl, paras, rng, isRich);
+        break;
+      case "pr-checklist":
+        renderPrChecklistTemplate(bodyEl, paras, rng, isRich);
+        break;
+      case "arch-diagram":
+        renderArchDiagramTemplate(bodyEl, paras, rng, isRich);
+        break;
+      case "artifact-doc":
+        renderArtifactDocTemplate(bodyEl, paras, rng, isRich);
+        break;
+      case "metrics-kpi":
+        renderMetricsKpiTemplate(bodyEl, paras, rng, isRich);
+        break;
+      case "timeline-incident":
+        renderTimelineIncidentTemplate(bodyEl, paras, rng, isRich);
+        break;
+      case "json-payload":
+        renderJsonPayloadTemplate(bodyEl, paras, rng, isRich);
+        break;
+      case "decision-matrix":
+        renderDecisionMatrixTemplate(bodyEl, paras, rng, isRich);
         break;
       case "jira-report":
       default:
@@ -2345,7 +3788,7 @@
     clone.removeAttribute("id");
     clone.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
     clone
-      .querySelectorAll(".stream-dot, .stream-skip-btn, .claude-stream-cursor, .thinking-trace")
+      .querySelectorAll(".stream-dot, .stream-skip-btn, .claude-stream-cursor, .thinking-intro, .thinking-trace")
       .forEach((n) => n.remove());
     clone
       .querySelectorAll(".disclosure-pill")
@@ -3431,6 +4874,13 @@
       const isTyping = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
       if (isTyping) return;
 
+      if (e.ctrlKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        el("composer-input").focus();
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
       if (e.key === " " && !state.bossMode) {
         e.preventDefault();
         if (state.seamlessTyping) return;
@@ -3460,7 +4910,7 @@
       } else if (e.key === "r") {
         e.preventDefault();
         reloadCurrentChapter();
-      } else if (e.key === "/" || (e.ctrlKey && e.key.toLowerCase() === "k")) {
+      } else if (e.key === "/") {
         e.preventDefault();
         el("composer-input").focus();
       }

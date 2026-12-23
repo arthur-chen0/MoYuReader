@@ -89,6 +89,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             easy_drag=False,
             resizable=True,
             shadow=True,
+            text_select=True,
             background_color="#1f1f1e",
             on_top=False,
         )
