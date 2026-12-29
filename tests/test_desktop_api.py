@@ -46,6 +46,9 @@ def test_desktop_ui_assets_exist_and_parse():
     assert soup.select_one("#set-disguise-input") is not None
     assert soup.select_one("#btn-toc-disguise") is not None
     assert soup.select_one("#btn-toc-prefetch") is not None
+    assert soup.select_one("#btn-download-book") is not None
+    assert soup.select_one("#btn-export-txt") is not None
+    assert soup.select_one("#prefetch-progress-fill") is not None
     assert soup.select_one("#btn-toc-search-mode") is not None
     assert soup.select_one("#btn-side-hamburger") is not None
     assert soup.select_one("#btn-nav-search") is not None
@@ -72,6 +75,10 @@ def test_desktop_ui_assets_exist_and_parse():
     assert soup.select_one("#connector-1-name") is not None
     assert soup.select_one("#connector-2-name") is not None
     assert soup.select_one("#connector-3-name") is not None
+    assert soup.select_one("#sync-jira-url") is not None
+    assert soup.select_one("#sync-jira-token") is not None
+    assert soup.select_one("#sync-export-dir") is not None
+    assert soup.select_one("#btn-sync-now") is not None
 
     css_text = css_file.read_text(encoding="utf-8")
     assert ".claude-table" in css_text
@@ -86,6 +93,16 @@ def test_desktop_ui_assets_exist_and_parse():
     assert ".claude-timeline" in css_text
     assert ".claude-json-card" in css_text
     assert ".claude-compare-grid" in css_text
+    assert ".claude-mail-card" in css_text
+    assert ".claude-gate-card" in css_text
+    assert ".claude-brief-card" in css_text
+    assert ".claude-qa-card" in css_text
+    assert ".claude-wiki-card" in css_text
+    assert ".claude-git-card" in css_text
+    assert ".claude-log-card" in css_text
+    assert ".claude-sprint-card" in css_text
+    assert ".claude-meeting-card" in css_text
+    assert ".claude-memory-card" in css_text
     assert ".claude-stream-cursor" in css_text
     assert ".thinking-intro" in css_text
     assert ".thinking-trace" in css_text
@@ -134,6 +151,26 @@ def test_desktop_ui_assets_exist_and_parse():
     assert "renderTimelineIncidentTemplate" in js_text
     assert "renderJsonPayloadTemplate" in js_text
     assert "renderDecisionMatrixTemplate" in js_text
+    assert "mail-digest" in js_text
+    assert "npd-schedule" in js_text
+    assert "weekly-project-brief" in js_text
+    assert "dqa-test-matrix" in js_text
+    assert "renderMailDigestTemplate" in js_text
+    assert "renderNpdScheduleTemplate" in js_text
+    assert "renderWeeklyProjectBriefTemplate" in js_text
+    assert "renderDqaTestMatrixTemplate" in js_text
+    assert "confluence-wiki" in js_text
+    assert "git-commit-log" in js_text
+    assert "serial-debug-log" in js_text
+    assert "sprint-board" in js_text
+    assert "meeting-action-items" in js_text
+    assert "memory-rules" in js_text
+    assert "renderConfluenceWikiTemplate" in js_text
+    assert "renderGitCommitLogTemplate" in js_text
+    assert "renderSerialDebugLogTemplate" in js_text
+    assert "renderSprintBoardTemplate" in js_text
+    assert "renderMeetingActionItemsTemplate" in js_text
+    assert "renderMemoryRulesTemplate" in js_text
     assert "pickChapterTemplate" in js_text
     assert "DEFAULT_TEMPLATE_PACKS" in js_text
     assert "createCodeBlockElement" in js_text
@@ -151,6 +188,13 @@ def test_desktop_ui_assets_exist_and_parse():
     assert "startComposerTabAutoType" in js_text
     assert "resetComposerDisguise" in js_text
     assert "disguise_input" in js_text
+    assert "runDisguiseSync" in js_text
+    assert "/sync-disguise" in js_text
+    assert "/download-all" in js_text
+    assert "/export-txt" in js_text
+    assert "/export-cached" in js_text
+    assert "triggerDownloadBook" in js_text
+    assert "triggerExportTxt" in js_text
 
     inspector = soup.select_one("#right-inspector")
     assert inspector is not None
@@ -385,3 +429,106 @@ def test_desktop_api_import_search_prefetch_updates_and_live_rules(tmp_path):
     assert upd["checked"] == 1
     assert len(upd["updated"]) == 1
     assert upd["updated"][0]["added"] == 1
+
+
+def test_desktop_api_download_whole_book_and_export_txt(tmp_path):
+    import time
+
+    def handler_5(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        if url.endswith("/0205713425/"):
+            return httpx.Response(200, text='<meta name="og:novel:author" content="测试作者"/><h1>整本测试书</h1>')
+        if url.endswith("/0205713425/dir"):
+            items = "".join(
+                f'<li><a href="/0205713425/1_{i}.html">第{i}章 测试标题</a></li>'
+                for i in range(1, 6)
+            )
+            return httpx.Response(200, text=f'<ul class="all">{items}</ul>')
+        num = url.rsplit("_", 1)[-1].split(".")[0]
+        return httpx.Response(
+            200,
+            text=(
+                f'<h1>第{num}章 测试标题</h1>'
+                f'<div class="content py-5"><div class="gadBlock">广告</div>'
+                f'<p>第{num}章正文软件测试内容。</p></div>'
+            ),
+        )
+
+    store = Storage(data_dir=tmp_path)
+    api = DesktopApi(storage=store, transport=httpx.MockTransport(handler_5))
+    api.update_settings({"zh_convert": "s2twp"})
+    opened = api.open_url("https://www.novel543.com/0205713425/")
+    assert opened["ok"] is True
+    book_id = opened["active_book"]["book_id"]
+
+    # Initially only chapter 1 is cached
+    stats = api.get_book_cache_stats(book_id)
+    assert stats == {"ok": True, "total": 5, "cached": 1}
+
+    # Export cached-only TXT immediately (with OpenCC s2twp + ad stripping)
+    cached_txt = tmp_path / "cached_only.txt"
+    exp_cached = api.export_book_txt(book_id, str(cached_txt), download_missing=False)
+    assert exp_cached["ok"] is True
+    assert exp_cached["downloading"] is False
+    assert exp_cached["exported"] == 1
+    assert exp_cached["missing"] == 4
+    content_cached = cached_txt.read_text(encoding="utf-8")
+    assert "軟體測試內容" in content_cached
+    assert "广告" not in content_cached
+    assert "第2章正文" not in content_cached
+
+    # Download entire book (skips chapter 1, fetches 2..5)
+    dl = api.start_download_book(book_id)
+    assert dl["ok"] is True
+    for _ in range(40):
+        st = api.get_prefetch_status()
+        if not st["running"]:
+            break
+        time.sleep(0.05)
+    assert st["running"] is False
+    assert st["done"] == 5
+    assert st["cached_skipped"] == 1
+    assert st["downloaded"] == 4
+    assert st["failed"] == 0
+    assert api.get_book_cache_stats(book_id) == {"ok": True, "total": 5, "cached": 5}
+
+    # Auto-download + export TXT on a second partially cached 4-chapter book
+    def handler_4(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        if url.endswith("/0999999999/"):
+            return httpx.Response(200, text='<meta name="og:novel:author" content="作者乙"/><h1>自動匯出書</h1>')
+        if url.endswith("/0999999999/dir"):
+            items = "".join(
+                f'<li><a href="/0999999999/1_{i}.html">第{i}章</a></li>'
+                for i in range(1, 5)
+            )
+            return httpx.Response(200, text=f'<ul class="all">{items}</ul>')
+        num = url.rsplit("_", 1)[-1].split(".")[0]
+        return httpx.Response(200, text=f'<h1>第{num}章</h1><div class="content py-5"><p>章節內容{num}。</p></div>')
+
+    api2 = DesktopApi(storage=store, transport=httpx.MockTransport(handler_4))
+    opened2 = api2.open_url("https://www.novel543.com/0999999999/")
+    book2_id = opened2["active_book"]["book_id"]
+    full_txt = tmp_path / "full_book.txt"
+    exp_full = api2.export_book_txt(book2_id, str(full_txt), download_missing=True)
+    assert exp_full["ok"] is True
+    assert exp_full["downloading"] is True
+    for _ in range(40):
+        st2 = api2.get_prefetch_status()
+        if not st2["running"]:
+            break
+        time.sleep(0.05)
+    assert st2["running"] is False
+    assert st2["exported_chapters"] == 4
+    full_content = full_txt.read_text(encoding="utf-8")
+    for n in range(1, 5):
+        assert f"章節內容{n}。" in full_content
+
+    # Demo novel exports immediately
+    demo_state = api.open_demo()
+    demo_txt = tmp_path / "demo.txt"
+    exp_demo = api.export_book_txt(demo_state["active_book"]["book_id"], str(demo_txt), download_missing=True)
+    assert exp_demo["ok"] is True
+    assert exp_demo["downloading"] is False
+    assert exp_demo["exported"] == 3
+    assert demo_txt.exists()

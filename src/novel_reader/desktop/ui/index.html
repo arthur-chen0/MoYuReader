@@ -57,6 +57,8 @@
               <button class="dropdown-item" data-action="reload">↻ 重新抓取本章</button>
               <button class="dropdown-item" data-action="refresh-toc">⟳ 更新本書目錄</button>
               <button class="dropdown-item" data-action="copy-chapter">⧉ 複製本章內文</button>
+              <button class="dropdown-item" data-action="download-book">⬇ 下載整本（離線慢抓）</button>
+              <button class="dropdown-item" data-action="export-txt">📄 匯出整本 TXT</button>
               <button class="dropdown-item" data-action="demo">✦ 載入離線示範小說</button>
             </div>
           </div>
@@ -121,6 +123,8 @@
             <button class="drawer-action-btn" id="btn-side-demo" type="button">離線示範</button>
             <button class="drawer-action-btn" id="btn-toc-disguise" type="button" title="偽裝左側章節目錄為工作對話">🕶 目錄偽裝</button>
             <button class="drawer-action-btn" id="btn-toc-prefetch" type="button" title="背景預載接下來 30 章">⬇ 預載 30 章</button>
+            <button class="drawer-action-btn" id="btn-download-book" type="button" title="背景慢慢下載整本書供離線閱讀（支援斷點續傳）">⬇ 下載整本</button>
+            <button class="drawer-action-btn" id="btn-export-txt" type="button" title="補抓缺章並匯出整本 TXT（含去廣告與繁簡轉換）">📄 匯出 TXT</button>
             <button class="drawer-action-btn" id="btn-toc-refresh" type="button" title="更新目錄">↻ 更新目錄</button>
           </div>
         </nav>
@@ -130,8 +134,13 @@
           <!-- Panel 1: TOC -->
           <section class="side-section" id="panel-toc">
             <div class="prefetch-bar hidden" id="prefetch-bar">
-              <span id="prefetch-text">預載中...</span>
-              <button class="mini-btn" id="btn-prefetch-cancel" type="button" title="停止預載">✕</button>
+              <div class="prefetch-bar-top">
+                <span id="prefetch-text">預載中...</span>
+                <button class="mini-btn" id="btn-prefetch-cancel" type="button" title="停止下載">✕</button>
+              </div>
+              <div class="prefetch-progress">
+                <div class="prefetch-progress-fill" id="prefetch-progress-fill"></div>
+              </div>
             </div>
             <div class="toc-filter-row hidden" id="toc-filter-row">
               <input class="side-input" id="toc-filter" type="text" placeholder="過濾章節標題..." />
@@ -314,6 +323,32 @@
                 <textarea class="side-textarea" id="set-ad-rules" rows="4" placeholder="# 每行一條正規表達式"></textarea>
                 <button class="primary-btn" id="btn-save-rules" type="button" style="margin-top:6px;">儲存規則</button>
               </div>
+
+              <details class="sync-details" id="sync-details">
+                <summary>同步本機偽裝資料（Jira / 匯出資料夾）</summary>
+                <div class="sync-fields">
+                  <label class="setting-label" for="sync-jira-url">Jira URL</label>
+                  <input class="side-input" id="sync-jira-url" type="text" placeholder="https://your-org.atlassian.net" />
+
+                  <label class="setting-label" for="sync-jira-email">Jira Email</label>
+                  <input class="side-input" id="sync-jira-email" type="text" placeholder="name@example.com" />
+
+                  <label class="setting-label" for="sync-jira-token">Jira API Token <span id="sync-token-hint"></span></label>
+                  <input class="side-input" id="sync-jira-token" type="password" placeholder="留空表示保留已儲存 Token" autocomplete="off" />
+
+                  <label class="setting-label" for="sync-jira-jql">JQL 查詢條件</label>
+                  <input class="side-input" id="sync-jira-jql" type="text" placeholder="assignee = currentUser() ORDER BY updated DESC" />
+
+                  <label class="setting-label" for="sync-export-dir">本機匯出資料夾</label>
+                  <input class="side-input" id="sync-export-dir" type="text" placeholder="C:\path\to\export" />
+
+                  <div class="sync-btn-row">
+                    <button class="mini-btn" id="btn-sync-save" type="button">儲存設定</button>
+                    <button class="primary-btn" id="btn-sync-now" type="button">立即同步</button>
+                  </div>
+                  <div class="sync-status" id="sync-status">尚未同步（設定只存於本機 sync.local.json）</div>
+                </div>
+              </details>
             </div>
           </section>
         </div>

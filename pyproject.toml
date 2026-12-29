@@ -24,6 +24,7 @@ novel-reader = "novel_reader.cli:main"
 novel-reader-app = "novel_reader.desktop.main:main"
 moyu-reader = "novel_reader.cli:main"
 moyu-reader-app = "novel_reader.desktop.main:main"
+moyu-sync-disguise = "novel_reader.disguise_sync:cli_main"
 
 [build-system]
 requires = ["hatchling"]

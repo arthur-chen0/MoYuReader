@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import ctypes
+import random
+import re
 import sys
 import threading
 import time
@@ -19,6 +21,7 @@ import httpx
 
 from novel_reader.cleaner import clean_chapter_text
 from novel_reader.demo import DEMO_NOVEL_URL, get_demo_chapter, get_demo_novel
+from novel_reader.disguise_sync import DEFAULT_JIRA_JQL, DEFAULT_MAX_RESULTS, sync_disguise_profile
 from novel_reader.formatter import convert_chinese
 from novel_reader.importer import import_local_file
 from dataclasses import asdict
@@ -32,6 +35,13 @@ from novel_reader.models import (
 from novel_reader.scrapers.base import AntiBotError, HttpClient, ScraperError
 from novel_reader.scrapers.registry import ScraperRegistry
 from novel_reader.storage import Storage
+
+_INVALID_FILENAME_RE = re.compile(r'[\\/:*?"<>|]+')
+
+
+def _sanitize_filename(name: str) -> str:
+    cleaned = _INVALID_FILENAME_RE.sub("_", (name or "").strip()).strip(". ")
+    return cleaned or "novel"
 
 
 class DesktopApi:
@@ -54,12 +64,18 @@ class DesktopApi:
         self._prefetch_lock = threading.Lock()
         self._prefetch_state: dict[str, Any] = {
             "running": False,
+            "mode": "batch",
             "book_id": "",
+            "book_title": "",
             "done": 0,
             "total": 0,
+            "downloaded": 0,
             "cached_skipped": 0,
             "failed": 0,
             "cancel": False,
+            "stopped_reason": "",
+            "export_path": "",
+            "exported_chapters": 0,
         }
         self._window: Any = None
         self._is_maximized: bool = False
@@ -549,6 +565,192 @@ class DesktopApi:
             res["disguise"] = self.storage.load_disguise_profile()
         return res
 
+    def get_book_cache_stats(self, book_id: str) -> dict[str, Any]:
+        """Return total and cached chapter counts for a bookshelf entry."""
+        entry = self.storage.get_book(book_id)
+        if entry is None:
+            return {"ok": False, "error": "找不到書籍資料。", "total": 0, "cached": 0}
+        stats = self.storage.get_book_cache_stats(book_id)
+        if entry.url.startswith("demo://"):
+            return {"ok": True, "total": stats["total"], "cached": stats["total"]}
+        return {"ok": True, **stats}
+
+    def _sleep_cancelable(self, seconds: float) -> bool:
+        """Sleep up to ``seconds`` in short steps; return True if cancelled."""
+        deadline = time.monotonic() + max(0.0, seconds)
+        while time.monotonic() < deadline:
+            with self._prefetch_lock:
+                if self._prefetch_state["cancel"]:
+                    return True
+            time.sleep(min(0.15, max(0.01, deadline - time.monotonic())))
+        return False
+
+    def _write_book_txt(self, book_id: str, dest: Path) -> dict[str, Any]:
+        """Write cached chapters of a book into a single UTF-8 ``.txt`` file."""
+        entry = self.storage.get_book(book_id)
+        if entry is None:
+            return {"ok": False, "error": "找不到書籍資料。"}
+        chapters = self.storage.get_chapters(book_id)
+        mode = self.settings.zh_convert
+        custom_rules = self.storage.load_custom_ad_rules()
+
+        sections: list[str] = []
+        exported = 0
+        for ch_info in chapters:
+            ch_obj: ChapterContent | None
+            if ch_info.url.startswith("demo://"):
+                ch_obj = get_demo_chapter(ch_info.url, custom_ad_rules=custom_rules)
+            else:
+                ch_obj = self.storage.get_cached_chapter(ch_info.url)
+            if ch_obj is None:
+                continue
+            title = convert_chinese(ch_obj.title, mode)
+            paras = [convert_chinese(p, mode) for p in ch_obj.paragraphs]
+            body = "\n\n".join(paras)
+            sections.append(f"{title}\n\n{body}")
+            exported += 1
+
+        if exported == 0:
+            return {"ok": False, "error": "目前沒有可匯出的已快取章節。"}
+
+        book_title = convert_chinese(entry.title, mode)
+        author = convert_chinese(entry.author or "未知", mode)
+        header = "\n".join(
+            [
+                f"《{book_title}》",
+                f"作者：{author}",
+                f"來源：{entry.source or 'local'}",
+                f"匯出章節：{exported} / {len(chapters)} 章",
+                "=" * 40,
+            ]
+        )
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(f"{header}\n\n" + "\n\n\n".join(sections) + "\n", encoding="utf-8")
+        return {
+            "ok": True,
+            "path": str(dest),
+            "exported": exported,
+            "total": len(chapters),
+            "missing": max(0, len(chapters) - exported),
+        }
+
+    def _prompt_save_txt_path(self, book: BookshelfEntry) -> str | None:
+        if self._window is None:
+            return None
+        import webview
+
+        display_title = convert_chinese(book.title, self.settings.zh_convert)
+        default_name = f"{_sanitize_filename(display_title)}.txt"
+        selected = self._window.create_file_dialog(
+            webview.SAVE_DIALOG,
+            save_filename=default_name,
+            file_types=("文字檔 (*.txt)", "所有檔案 (*.*)"),
+        )
+        if not selected:
+            return None
+        chosen = selected[0] if isinstance(selected, (list, tuple)) else str(selected)
+        chosen = str(chosen).strip()
+        if not chosen:
+            return None
+        if not chosen.lower().endswith(".txt"):
+            chosen += ".txt"
+        return chosen
+
+    def _run_batch_worker(
+        self,
+        book_id: str,
+        book_title: str,
+        targets: list[ChapterInfo],
+        *,
+        mode: str,
+        delay_min: float,
+        delay_max: float,
+        export_path: str | None = None,
+    ) -> None:
+        custom_rules = self.storage.load_custom_ad_rules()
+        use_delay = self._transport is None and delay_max > 0
+        lo = max(0.0, float(delay_min))
+        hi = max(lo, float(delay_max))
+
+        async def _download_all() -> None:
+            consecutive_antibot = 0
+            async with self._make_client() as client:
+                for ch_info in targets:
+                    with self._prefetch_lock:
+                        if self._prefetch_state["cancel"]:
+                            break
+                    if self.storage.get_cached_chapter(ch_info.url) is not None:
+                        with self._prefetch_lock:
+                            self._prefetch_state["done"] += 1
+                            self._prefetch_state["cached_skipped"] += 1
+                        continue
+
+                    adapter = self.registry.get_adapter(ch_info.url)
+                    fetched: ChapterContent | None = None
+                    last_exc: Exception | None = None
+                    attempts = 1 if self._transport is not None else 2
+                    for attempt in range(attempts):
+                        with self._prefetch_lock:
+                            if self._prefetch_state["cancel"]:
+                                return
+                        try:
+                            fetched = await adapter.fetch_chapter(
+                                ch_info.url,
+                                client,
+                                custom_ad_rules=custom_rules,
+                            )
+                            break
+                        except AntiBotError as exc:
+                            last_exc = exc
+                            consecutive_antibot += 1
+                            break
+                        except Exception as exc:
+                            last_exc = exc
+                            if attempt + 1 < attempts:
+                                if self._sleep_cancelable(1.5):
+                                    return
+
+                    if fetched is not None:
+                        consecutive_antibot = 0
+                        self.storage.save_cached_chapter(fetched)
+                        with self._prefetch_lock:
+                            self._prefetch_state["done"] += 1
+                            self._prefetch_state["downloaded"] += 1
+                    else:
+                        with self._prefetch_lock:
+                            self._prefetch_state["done"] += 1
+                            self._prefetch_state["failed"] += 1
+                        if consecutive_antibot >= 3:
+                            with self._prefetch_lock:
+                                self._prefetch_state["stopped_reason"] = (
+                                    "網站觸發防爬驗證，已暫停下載（已抓章節已保留，稍後可續傳）"
+                                )
+                            break
+                        _ = last_exc
+
+                    if use_delay:
+                        if self._sleep_cancelable(random.uniform(lo, hi)):
+                            break
+
+        try:
+            asyncio.run(_download_all())
+            with self._prefetch_lock:
+                cancelled = bool(self._prefetch_state["cancel"])
+            if export_path and not cancelled:
+                export_res = self._write_book_txt(book_id, Path(export_path))
+                with self._prefetch_lock:
+                    if export_res.get("ok"):
+                        self._prefetch_state["export_path"] = export_res["path"]
+                        self._prefetch_state["exported_chapters"] = export_res["exported"]
+                    else:
+                        self._prefetch_state["stopped_reason"] = str(export_res.get("error") or "匯出失敗")
+        except Exception as exc:
+            with self._prefetch_lock:
+                self._prefetch_state["stopped_reason"] = f"下載過程發生錯誤：{exc}"
+        finally:
+            with self._prefetch_lock:
+                self._prefetch_state["running"] = False
+
     def start_prefetch_batch(
         self,
         book_id: str,
@@ -564,6 +766,10 @@ class DesktopApi:
         if not chapters:
             return {"ok": False, "error": "此書沒有章節目錄。"}
 
+        with self._prefetch_lock:
+            if self._prefetch_state["running"]:
+                return {"ok": False, "error": "目前已有下載任務進行中，請先等待或取消。"}
+
         start = max(0, int(start_index))
         end = min(len(chapters), start + max(1, min(100, int(count))))
         targets = chapters[start:end]
@@ -572,49 +778,170 @@ class DesktopApi:
             with self._prefetch_lock:
                 self._prefetch_state = {
                     "running": False,
+                    "mode": "batch",
                     "book_id": book_id,
+                    "book_title": entry.title,
                     "done": len(targets),
                     "total": len(targets),
+                    "downloaded": 0,
                     "cached_skipped": len(targets),
                     "failed": 0,
                     "cancel": False,
+                    "stopped_reason": "",
+                    "export_path": "",
+                    "exported_chapters": 0,
                 }
                 return {"ok": True, **self._prefetch_state}
 
         with self._prefetch_lock:
             self._prefetch_state = {
                 "running": True,
+                "mode": "batch",
                 "book_id": book_id,
+                "book_title": entry.title,
                 "done": 0,
                 "total": len(targets),
+                "downloaded": 0,
                 "cached_skipped": 0,
                 "failed": 0,
                 "cancel": False,
+                "stopped_reason": "",
+                "export_path": "",
+                "exported_chapters": 0,
             }
 
-        def _worker() -> None:
-            for ch_info in targets:
-                with self._prefetch_lock:
-                    if self._prefetch_state["cancel"]:
-                        break
-                if self.storage.get_cached_chapter(ch_info.url) is not None:
-                    with self._prefetch_lock:
-                        self._prefetch_state["done"] += 1
-                        self._prefetch_state["cached_skipped"] += 1
-                    continue
-                try:
-                    self._fetch_chapter_sync(ch_info.url, force_refresh=False)
-                    with self._prefetch_lock:
-                        self._prefetch_state["done"] += 1
-                except Exception:
-                    with self._prefetch_lock:
-                        self._prefetch_state["done"] += 1
-                        self._prefetch_state["failed"] += 1
-            with self._prefetch_lock:
-                self._prefetch_state["running"] = False
-
-        threading.Thread(target=_worker, daemon=True).start()
+        threading.Thread(
+            target=self._run_batch_worker,
+            kwargs={
+                "book_id": book_id,
+                "book_title": entry.title,
+                "targets": targets,
+                "mode": "batch",
+                "delay_min": 0.25,
+                "delay_max": 0.55,
+                "export_path": None,
+            },
+            daemon=True,
+        ).start()
         return self.get_prefetch_status()
+
+    def start_download_book(
+        self,
+        book_id: str,
+        delay_min: float = 0.5,
+        delay_max: float = 1.1,
+        export_path: str | None = None,
+    ) -> dict[str, Any]:
+        """Slowly download all uncached chapters of a book with resume and anti-bot pause."""
+        entry = self.storage.get_book(book_id)
+        if entry is None:
+            return {"ok": False, "error": "找不到書籍資料。"}
+
+        chapters = self.storage.get_chapters(book_id)
+        if not chapters:
+            return {"ok": False, "error": "此書沒有章節目錄。"}
+
+        with self._prefetch_lock:
+            if self._prefetch_state["running"]:
+                return {"ok": False, "error": "目前已有下載任務進行中，請先等待或取消。"}
+
+        stats = self.storage.get_book_cache_stats(book_id)
+        already_complete = entry.url.startswith((DEMO_NOVEL_URL, "local://")) or (
+            stats["total"] > 0 and stats["cached"] >= stats["total"]
+        )
+        if already_complete:
+            exp_path = ""
+            exp_count = 0
+            reason = ""
+            if export_path:
+                exp_res = self._write_book_txt(book_id, Path(export_path))
+                if exp_res.get("ok"):
+                    exp_path = exp_res["path"]
+                    exp_count = exp_res["exported"]
+                else:
+                    reason = str(exp_res.get("error") or "匯出失敗")
+            with self._prefetch_lock:
+                self._prefetch_state = {
+                    "running": False,
+                    "mode": "export" if export_path else "book",
+                    "book_id": book_id,
+                    "book_title": entry.title,
+                    "done": len(chapters),
+                    "total": len(chapters),
+                    "downloaded": 0,
+                    "cached_skipped": len(chapters),
+                    "failed": 0,
+                    "cancel": False,
+                    "stopped_reason": reason,
+                    "export_path": exp_path,
+                    "exported_chapters": exp_count,
+                }
+                return {"ok": True, **self._prefetch_state}
+
+        with self._prefetch_lock:
+            self._prefetch_state = {
+                "running": True,
+                "mode": "export" if export_path else "book",
+                "book_id": book_id,
+                "book_title": entry.title,
+                "done": 0,
+                "total": len(chapters),
+                "downloaded": 0,
+                "cached_skipped": 0,
+                "failed": 0,
+                "cancel": False,
+                "stopped_reason": "",
+                "export_path": "",
+                "exported_chapters": 0,
+            }
+
+        threading.Thread(
+            target=self._run_batch_worker,
+            kwargs={
+                "book_id": book_id,
+                "book_title": entry.title,
+                "targets": chapters,
+                "mode": "export" if export_path else "book",
+                "delay_min": delay_min,
+                "delay_max": delay_max,
+                "export_path": export_path,
+            },
+            daemon=True,
+        ).start()
+        return self.get_prefetch_status()
+
+    def export_book_txt(
+        self,
+        book_id: str,
+        file_path: str | None = None,
+        download_missing: bool = True,
+    ) -> dict[str, Any]:
+        """Export a book as UTF-8 ``.txt``; optionally download missing chapters first."""
+        entry = self.storage.get_book(book_id)
+        if entry is None:
+            return {"ok": False, "error": "找不到書籍資料。"}
+
+        chosen = (file_path or "").strip()
+        if not chosen:
+            if self._window is None:
+                return {"ok": False, "error": "請指定匯出檔案路徑。"}
+            prompted = self._prompt_save_txt_path(entry)
+            if not prompted:
+                return {"ok": False, "cancelled": True, "error": ""}
+            chosen = prompted
+
+        is_offline = entry.url.startswith((DEMO_NOVEL_URL, "local://"))
+        stats = self.storage.get_book_cache_stats(book_id)
+        if download_missing and not is_offline and stats["cached"] < stats["total"]:
+            res = self.start_download_book(book_id, export_path=chosen)
+            if not res.get("ok"):
+                return res
+            return {"ok": True, "downloading": bool(res.get("running")), **res}
+
+        write_res = self._write_book_txt(book_id, Path(chosen))
+        if not write_res.get("ok"):
+            return write_res
+        return {"ok": True, "downloading": False, **write_res}
 
     def get_prefetch_status(self) -> dict[str, Any]:
         """Return current batch prefetch progress."""
@@ -682,6 +1009,58 @@ class DesktopApi:
             limit=30,
         )
         return {"ok": True, "hits": hits, "keyword": kw}
+
+    def get_sync_config(self) -> dict[str, Any]:
+        """Return masked local sync configuration (never exposes raw API token)."""
+        saved = self.storage.load_sync_config()
+        token = str(saved.get("jira_api_token") or "").strip()
+        has_token = bool(token)
+        token_hint = f"••••{token[-4:]}" if len(token) >= 6 else ("••••" if has_token else "")
+        disguise = self.storage.load_disguise_profile()
+        sync_meta = disguise.get("sync_meta") if isinstance(disguise.get("sync_meta"), dict) else {}
+        return {
+            "ok": True,
+            "jira_base_url": str(saved.get("jira_base_url") or ""),
+            "jira_email": str(saved.get("jira_email") or ""),
+            "jira_jql": str(saved.get("jira_jql") or DEFAULT_JIRA_JQL),
+            "jira_max_results": int(saved.get("jira_max_results") or DEFAULT_MAX_RESULTS),
+            "export_dir": str(saved.get("export_dir") or ""),
+            "has_token": has_token,
+            "token_hint": token_hint,
+            "last_synced_at": str(sync_meta.get("last_synced_at") or ""),
+            "sources": sync_meta.get("sources") if isinstance(sync_meta.get("sources"), list) else [],
+            "counts": sync_meta.get("counts") if isinstance(sync_meta.get("counts"), dict) else {},
+        }
+
+    def save_sync_config(self, patch: dict[str, Any]) -> dict[str, Any]:
+        """Save local-only sync configuration while preserving existing token if blank."""
+        if not isinstance(patch, dict):
+            return {"ok": False, "error": "設定格式錯誤。"}
+        with self._lock:
+            current = self.storage.load_sync_config()
+            updated = dict(current)
+            for key in ("jira_base_url", "jira_email", "jira_jql", "export_dir"):
+                if key in patch and patch[key] is not None:
+                    updated[key] = str(patch[key]).strip()
+            if "jira_max_results" in patch and patch["jira_max_results"]:
+                try:
+                    updated["jira_max_results"] = max(1, min(100, int(patch["jira_max_results"])))
+                except (TypeError, ValueError):
+                    pass
+            if patch.get("clear_token"):
+                updated["jira_api_token"] = ""
+            elif "jira_api_token" in patch and str(patch["jira_api_token"] or "").strip():
+                updated["jira_api_token"] = str(patch["jira_api_token"]).strip()
+            self.storage.save_sync_config(updated)
+        return self.get_sync_config()
+
+    def sync_disguise_now(self, patch: dict[str, Any] | None = None) -> dict[str, Any]:
+        """Persist optional config patch and immediately sync local disguise.json."""
+        if patch:
+            self.save_sync_config(patch)
+        result = sync_disguise_profile(self.storage, transport=self._transport)
+        result["sync_config"] = self.get_sync_config()
+        return result
 
     def win_minimize(self) -> dict[str, Any]:
         """Minimize the desktop window."""

@@ -290,6 +290,16 @@
     "timeline-incident",
     "json-payload",
     "decision-matrix",
+    "mail-digest",
+    "npd-schedule",
+    "weekly-project-brief",
+    "dqa-test-matrix",
+    "confluence-wiki",
+    "git-commit-log",
+    "serial-debug-log",
+    "sprint-board",
+    "meeting-action-items",
+    "memory-rules",
   ];
 
   const el = (id) => document.getElementById(id);
@@ -645,6 +655,14 @@
         queue.push({ kind: "json-card", sourceEl: node });
       } else if (node.classList.contains("claude-compare-grid")) {
         queue.push({ kind: "compare-grid", sourceEl: node });
+      } else if (node.classList.contains("claude-mail-card")) {
+        queue.push({ kind: "rows-card", sourceEl: node, headerSel: ".claude-mail-header", rowSel: ".claude-mail-row" });
+      } else if (node.classList.contains("claude-gate-card")) {
+        queue.push({ kind: "rows-card", sourceEl: node, headerSel: ".claude-gate-header", rowSel: ".claude-gate-row" });
+      } else if (node.classList.contains("claude-brief-card")) {
+        queue.push({ kind: "rows-card", sourceEl: node, headerSel: ".claude-brief-crumb", rowSel: ".claude-brief-sec" });
+      } else if (node.classList.contains("claude-qa-card")) {
+        queue.push({ kind: "rows-card", sourceEl: node, headerSel: ".claude-qa-header", rowSel: ".claude-qa-row" });
       } else if (
         node.classList.contains("claude-artifact-card") ||
         node.classList.contains("claude-callout")
@@ -793,6 +811,30 @@
           schedule(pumpFile, profile.tableRowMs);
         };
         pumpFile();
+        return;
+      }
+
+      if (item.kind === "rows-card") {
+        const cardClone = item.sourceEl.cloneNode(false);
+        const srcHdr = item.sourceEl.querySelector(item.headerSel);
+        if (srcHdr) cardClone.appendChild(srcHdr.cloneNode(true));
+        cardClone.classList.add("stream-row-in");
+        bodyEl.appendChild(cardClone);
+
+        const rows = Array.from(item.sourceEl.querySelectorAll(item.rowSel));
+        let rIdx = 0;
+        const pumpRowItem = () => {
+          if (isCancelled()) return;
+          if (rIdx >= rows.length) {
+            schedule(runNextBlock, profile.blockPauseMs);
+            return;
+          }
+          const rClone = rows[rIdx++].cloneNode(true);
+          rClone.classList.add("stream-row-in");
+          cardClone.appendChild(rClone);
+          schedule(pumpRowItem, profile.tableRowMs);
+        };
+        pumpRowItem();
         return;
       }
 
@@ -1870,6 +1912,211 @@
       callout: {
         title: "Recommendation",
         lines: ["建議先採用 **Option A** 快速止血並補上單元測試；若後續壓測仍出現抖動，再評估導入 **Option B** 的可調式寬限期。"],
+      },
+    },
+    "mail-digest": {
+      topPill: "Synced inbox digest (12 archived, 3 action items) ›",
+      headings: ["待回覆信件彙整", "同步通知摘要", "後續追蹤事項"],
+      links: ["mail_sync.py:92", "triage_rules.yaml:18"],
+      codes: ["ACTION", "URGENT", "W51", "follow-up"],
+      mailCard: {
+        title: "Mail Sync · Weekly Digest",
+        meta: "3 action · 12 archived",
+        rows: [
+          { time: "12/22 11:25", sender: "Product PM", subj: "Updated requirements draft for next release", tag: "ACTION", tone: "action" },
+          { time: "12/22 09:10", sender: "QA Automation", subj: "Nightly test suite summary — 2 flaky cases", tag: "URGENT", tone: "urgent" },
+          { time: "12/21 18:55", sender: "Platform Team", subj: "Re: Protocol compatibility check on v2.4", tag: "ACTION", tone: "action" },
+          { time: "12/21 14:20", sender: "Release Bot", subj: "Staging build deployed successfully", tag: "FYI", tone: "fyi" },
+        ],
+      },
+    },
+    "npd-schedule": {
+      topPill: "Checked project milestone tracker (4 active) ›",
+      headings: ["里程碑進度說明", "延遲風險與相依項", "本週推進重點"],
+      links: ["milestones.xlsx", "release_plan.md:44"],
+      codes: ["Design Frozen", "Trial Run", "Pilot Run"],
+      gateCard: {
+        title: "Project Milestones · Gate Tracker",
+        meta: "2026 Q4 – 2027 Q1",
+        rows: [
+          { name: "Service Core v2", next: "Trial Run Review", date: "2027/01/15", pct: 75, badge: "On Track", tone: "ok" },
+          { name: "Client Portal", next: "Spec Frozen", date: "2026/12/28", pct: 55, badge: "On Track", tone: "ok" },
+          { name: "Edge Gateway", next: "Pilot Build Eval", date: "2027/02/01", pct: 68, badge: "+21d", tone: "warn" },
+          { name: "Legacy Migrator", next: "Production Permit", date: "2026/12/31", pct: 85, badge: "+45d", tone: "late" },
+        ],
+      },
+    },
+    "weekly-project-brief": {
+      topPill: "Drafted weekly wiki update (2 sections updated) ›",
+      headings: ["跨團隊同步重點", "尚待確認項目 (TBC)", "下週預期目標"],
+      links: ["weekly_update_draft.md", "roadmap_q1.md"],
+      codes: ["TBC", "NEW", "EPIC-501", "v2.4.2"],
+      briefCard: {
+        crumb: "wiki / spaces / ENG / Weekly-Update-Draft",
+        meta: "Draft",
+        sections: [
+          {
+            title: "Core Service",
+            key: "EPIC-501",
+            isNew: true,
+            bullets: [
+              { text: "QA round completed; 2 minor issues fixed in v2.4.2 and returned for verification." },
+              { text: "Next integration test window scheduled for Dec 21–26.", tbc: true },
+            ],
+          },
+          {
+            title: "Client UI & Auth",
+            key: "EPIC-504",
+            isNew: true,
+            bullets: [
+              { text: "Updated login timeout flow and confirmation dialog per design review." },
+              { text: "External partner sandbox credentials pending confirmation.", tbc: true },
+            ],
+          },
+        ],
+      },
+    },
+    "dqa-test-matrix": {
+      topPill: "Compiled QA schedule & defect ratios ›",
+      headings: ["測試排程概況", "阻塞項目分析", "驗證收斂建議"],
+      links: ["qa_schedule_w51.xlsx", "defect_matrix.csv"],
+      codes: ["Round 3", "Blocked", "PASS", "QA Review"],
+      qaCard: {
+        title: "QA Testing Plan · Active Rounds",
+        meta: "W51 Schedule",
+        rows: [
+          { proj: "Core Service", round: "Test Round 3", dates: "12/21–12/26", owner: "QA-A", pass: 68, open: 22, block: 10 },
+          { proj: "Client Web", round: "Regression R2", dates: "12/21–12/26", owner: "QA-B", pass: 76, open: 18, block: 6 },
+          { proj: "Sync Worker", round: "Stress Round 2", dates: "12/24–01/02", owner: "QA-C", pass: 55, open: 35, block: 10 },
+          { proj: "API Gateway", round: "Smoke Check", dates: "12/28–01/04", owner: "QA-A", pass: 84, open: 16, block: 0 },
+        ],
+      },
+      callout: {
+        title: "QA Note",
+        lines: ["目前阻塞項目集中於外部相依端點測試環境，建議於下一輪回歸前先完成Mock設定驗證。"],
+      },
+    },
+    "confluence-wiki": {
+      topPill: "Fetched wiki page via Docs MCP ›",
+      headings: ["文件重點摘要", "介面規格與差異", "待補充事項"],
+      links: ["wiki/arch/cache-v2", "spec_notes.md:28"],
+      codes: ["v2.4.2", "retry_policy", "grace_period", "TTL"],
+      wikiCard: {
+        crumb: "wiki / spaces / ENG / Architecture / Cache Policy v2",
+        meta: "Docs MCP",
+        title: "Cache Policy & Reconnection Handling Spec",
+        badges: ["Updated 2d ago", "Owner: Platform Team", "Status: Draft"],
+        bullets: [
+          "Temporary heartbeat loss keeps the active session state during the configurable grace window.",
+          "Explicit disconnect events clear ephemeral counters and emit a structured recovery audit entry.",
+          "Backward-compatible fallback stays enabled when older client firmware omits the session token.",
+        ],
+        tags: ["cache-v2", "session-api", "protocol-spec", "v2.4.2"],
+      },
+    },
+    "git-commit-log": {
+      topPill: "Ran git log across 2 branches ›",
+      headings: ["近期提交追蹤", "版本包含範圍確認", "合併前注意事項"],
+      links: ["CHANGELOG.md:22", "pyproject.toml:3"],
+      codes: ["origin/main", "HEAD~5", "cherry-pick", "tag"],
+      gitCard: {
+        title: "git log · origin/main (last 4 commits)",
+        meta: "4 commits",
+        rows: [
+          { hash: "a81c4f2", msg: "fix(sync): preserve session flag during brief timeout", ticket: "CORE-108", author: "Alex", date: "2h ago", add: "+28", del: "-6" },
+          { hash: "5d90e1b", msg: "feat(cache): expose hit-ratio counter in telemetry", ticket: "API-204", author: "Lin", date: "1d ago", add: "+64", del: "-12" },
+          { hash: "3b21a04", msg: "refactor(config): unify default retry backoff policy", ticket: "OPS-401", author: "Sam", date: "2d ago", add: "+41", del: "-39" },
+          { hash: "19f7d82", msg: "test(worker): cover empty payload and reconnect edge", ticket: "UI-309", author: "Kai", date: "3d ago", add: "+95", del: "-4" },
+        ],
+      },
+    },
+    "serial-debug-log": {
+      topPill: "Parsed captured debug log (412 lines) ›",
+      headings: ["異常區段分析", "時間序列判讀", "建議驗證步驟"],
+      links: ["session_trace.log:184", "transport_mgr.py:92"],
+      codes: ["ERR_TIMEOUT", "ACK_SEQ", "RETRY=2", "RSSI"],
+      logCard: {
+        title: "debug_trace.log · 115200 bps",
+        meta: "filter: INFO|WARN|ERR",
+        rows: [
+          { ts: "14:02:18.10", lvl: "INFO", msg: "session_mgr: handshake ok, proto=v2.4.2 seq=1024" },
+          { ts: "14:02:19.44", lvl: "INFO", msg: "heartbeat: tx ping ok (rtt=14ms)" },
+          { ts: "14:02:21.80", lvl: "WARN", msg: "transport: missed 2 consecutive ack packets, entering grace" },
+          { ts: "14:02:23.02", lvl: "ERR", msg: "session_mgr: fallback flag cleared prematurely (code=0x0002)" },
+          { ts: "14:02:24.15", lvl: "INFO", msg: "recovery: re-synced using last_ack_seq=1026" },
+        ],
+      },
+    },
+    "sprint-board": {
+      topPill: "Loaded active sprint board snapshot ›",
+      headings: ["衝刺進度概況", "風險與阻塞項目", "本週收斂重點"],
+      links: ["sprint_summary.md", "board_export.csv"],
+      codes: ["To Do", "In Progress", "Review", "SP"],
+      sprintCard: {
+        title: "Sprint Board · Current Cycle",
+        meta: "58% complete",
+        pct: 58,
+        columns: [
+          {
+            name: "To Do",
+            tone: "todo",
+            items: [
+              { key: "API-209", title: "Audit rate-limit burst config" },
+              { key: "OPS-406", title: "Document retry backoff defaults" },
+            ],
+          },
+          {
+            name: "In Progress",
+            tone: "prog",
+            items: [
+              { key: "CORE-112", title: "Keep state on brief dropout" },
+              { key: "UI-311", title: "Export dialog keyboard focus" },
+            ],
+          },
+          {
+            name: "Review & Done",
+            tone: "done",
+            items: [
+              { key: "CORE-108", title: "Guard idle socket close" },
+              { key: "API-204", title: "Add cache hit metric counter" },
+            ],
+          },
+        ],
+      },
+    },
+    "meeting-action-items": {
+      topPill: "Summarized meeting notes (4 action items) ›",
+      headings: ["決議事項整理", "待辦追蹤與分工", "下次會議確認點"],
+      links: ["meeting_notes_w51.md", "action_tracker.xlsx"],
+      codes: ["Owner", "Due", "Follow-up", "Sync"],
+      meetingCard: {
+        title: "Cross-Functional Engineering Sync",
+        meta: "Dec 28 · 45m",
+        attendees: ["PM Lead", "Platform", "QA Team", "Client Eng"],
+        decisions: [
+          "Keep current fallback default behind a feature flag until regression round completes.",
+          "Share updated protocol test matrix before the next scheduled integration window.",
+        ],
+        actions: [
+          { done: true, text: "Attach reproduction log for reconnect edge case", owner: "Alex", due: "12/29" },
+          { done: false, text: "Confirm timeout threshold with client team", owner: "Lin", due: "01/03" },
+          { done: false, text: "Publish updated smoke-test checklist", owner: "QA", due: "01/05" },
+        ],
+      },
+    },
+    "memory-rules": {
+      topPill: "Added to memory ›",
+      headings: ["已記錄的檢查規則", "套用情境說明", "後續協作方式"],
+      links: ["MEMORY.md", "workspace_rules.md"],
+      codes: ["rule", "checklist", "auto-verify", "context"],
+      memoryCard: {
+        title: "Added to memory",
+        undoLabel: "Undo",
+        items: [
+          { tag: "NEW", tone: "new", text: "When checking whether a fix shipped, inspect both git branch tags and local dist artifacts before concluding it is missing." },
+          { tag: "NEW", tone: "new", text: "Always filter out transient timeout noise before classifying an event as a hard session disconnect." },
+          { tag: "UPDATED", tone: "upd", text: "Prefer concise status tables with ticket keys and owner tags when summarizing weekly engineering updates." },
+        ],
       },
     },
   };
@@ -3344,6 +3591,832 @@
     if (isRich) bodyEl.appendChild(createMsgActionsElement("Just now"));
   }
 
+  function createMailDigestCardElement(spec) {
+    const card = document.createElement("div");
+    card.className = "claude-mail-card";
+    const hdr = document.createElement("div");
+    hdr.className = "claude-mail-header";
+    const t = document.createElement("span");
+    t.textContent = (spec && spec.title) || "Mail Sync · Digest";
+    const m = document.createElement("span");
+    m.className = "claude-mail-meta";
+    m.textContent = (spec && spec.meta) || "";
+    hdr.appendChild(t);
+    hdr.appendChild(m);
+    card.appendChild(hdr);
+
+    for (const r of (spec && spec.rows) || []) {
+      const row = document.createElement("div");
+      row.className = "claude-mail-row";
+      const tm = document.createElement("span");
+      tm.className = "claude-mail-time";
+      tm.textContent = r.time || "";
+      const sd = document.createElement("span");
+      sd.className = "claude-mail-sender";
+      sd.textContent = r.sender || "";
+      const sb = document.createElement("span");
+      sb.className = "claude-mail-subj";
+      sb.textContent = r.subj || "";
+      const tg = document.createElement("span");
+      tg.className = `claude-mail-tag tag-${r.tone || "fyi"}`;
+      tg.textContent = r.tag || "FYI";
+      row.appendChild(tm);
+      row.appendChild(sd);
+      row.appendChild(sb);
+      row.appendChild(tg);
+      card.appendChild(row);
+    }
+    return card;
+  }
+
+  function createGateScheduleCardElement(spec) {
+    const card = document.createElement("div");
+    card.className = "claude-gate-card";
+    const hdr = document.createElement("div");
+    hdr.className = "claude-gate-header";
+    const t = document.createElement("span");
+    t.textContent = (spec && spec.title) || "Project Milestones";
+    const m = document.createElement("span");
+    m.className = "claude-mail-meta";
+    m.textContent = (spec && spec.meta) || "";
+    hdr.appendChild(t);
+    hdr.appendChild(m);
+    card.appendChild(hdr);
+
+    for (const r of (spec && spec.rows) || []) {
+      const row = document.createElement("div");
+      row.className = "claude-gate-row";
+      const name = document.createElement("span");
+      name.className = "claude-gate-name";
+      name.textContent = r.name || "";
+      const next = document.createElement("span");
+      next.className = "claude-gate-next";
+      next.textContent = r.next || "";
+      const dt = document.createElement("span");
+      dt.className = "claude-gate-date";
+      dt.textContent = r.date || "";
+      const bar = document.createElement("div");
+      bar.className = "claude-gate-bar";
+      const fill = document.createElement("div");
+      fill.className = "claude-gate-fill";
+      fill.style.width = `${Math.max(5, Math.min(100, Number(r.pct || 50)))}%`;
+      bar.appendChild(fill);
+      const badge = document.createElement("span");
+      badge.className = `claude-gate-badge gate-${r.tone || "ok"}`;
+      badge.textContent = r.badge || "OK";
+      row.appendChild(name);
+      row.appendChild(next);
+      row.appendChild(dt);
+      row.appendChild(bar);
+      row.appendChild(badge);
+      card.appendChild(row);
+    }
+    return card;
+  }
+
+  function createWeeklyBriefCardElement(spec) {
+    const card = document.createElement("div");
+    card.className = "claude-brief-card";
+    const crumb = document.createElement("div");
+    crumb.className = "claude-brief-crumb";
+    const cLeft = document.createElement("span");
+    cLeft.textContent = (spec && spec.crumb) || "wiki / weekly-update";
+    const cRight = document.createElement("span");
+    cRight.textContent = (spec && spec.meta) || "Draft";
+    crumb.appendChild(cLeft);
+    crumb.appendChild(cRight);
+    card.appendChild(crumb);
+
+    for (const sec of (spec && spec.sections) || []) {
+      const box = document.createElement("div");
+      box.className = "claude-brief-sec";
+      const head = document.createElement("div");
+      head.className = "claude-brief-sec-head";
+      const st = document.createElement("span");
+      st.textContent = sec.title || "";
+      head.appendChild(st);
+      if (sec.key) {
+        const k = document.createElement("span");
+        k.className = "claude-brief-key";
+        k.textContent = sec.key;
+        head.appendChild(k);
+      }
+      if (sec.isNew) {
+        const nw = document.createElement("span");
+        nw.className = "claude-brief-new";
+        nw.textContent = "NEW";
+        head.appendChild(nw);
+      }
+      box.appendChild(head);
+
+      const ul = document.createElement("ul");
+      ul.className = "claude-brief-list";
+      for (const b of sec.bullets || []) {
+        const li = document.createElement("li");
+        if (typeof b === "object") {
+          li.textContent = b.text || "";
+          if (b.tbc) {
+            const tb = document.createElement("span");
+            tb.className = "claude-brief-tbc";
+            tb.textContent = "TBC";
+            li.appendChild(tb);
+          }
+        } else {
+          li.textContent = String(b);
+        }
+        ul.appendChild(li);
+      }
+      box.appendChild(ul);
+      card.appendChild(box);
+    }
+    return card;
+  }
+
+  function createQaMatrixCardElement(spec) {
+    const card = document.createElement("div");
+    card.className = "claude-qa-card";
+    const hdr = document.createElement("div");
+    hdr.className = "claude-qa-header";
+    const t = document.createElement("span");
+    t.textContent = (spec && spec.title) || "QA Testing Plan";
+    const m = document.createElement("span");
+    m.className = "claude-mail-meta";
+    m.textContent = (spec && spec.meta) || "";
+    hdr.appendChild(t);
+    hdr.appendChild(m);
+    card.appendChild(hdr);
+
+    for (const r of (spec && spec.rows) || []) {
+      const row = document.createElement("div");
+      row.className = "claude-qa-row";
+      const pj = document.createElement("span");
+      pj.className = "claude-qa-proj";
+      pj.textContent = r.proj || "";
+      const rd = document.createElement("span");
+      rd.className = "claude-qa-round";
+      rd.textContent = r.round || "";
+      const dt = document.createElement("span");
+      dt.className = "claude-qa-dates";
+      dt.textContent = r.dates || "";
+      const ow = document.createElement("span");
+      ow.className = "claude-qa-owner";
+      ow.textContent = r.owner || "QA";
+      const bar = document.createElement("div");
+      bar.className = "claude-qa-bar";
+      const addSeg = (cls, pct) => {
+        if (pct > 0) {
+          const s = document.createElement("span");
+          s.className = cls;
+          s.style.width = `${pct}%`;
+          bar.appendChild(s);
+        }
+      };
+      addSeg("qa-seg-pass", Number(r.pass || 0));
+      addSeg("qa-seg-open", Number(r.open || 0));
+      addSeg("qa-seg-block", Number(r.block || 0));
+
+      row.appendChild(pj);
+      row.appendChild(rd);
+      row.appendChild(dt);
+      row.appendChild(ow);
+      row.appendChild(bar);
+      card.appendChild(row);
+    }
+    return card;
+  }
+
+  function renderMailDigestTemplate(bodyEl, paras, rng, isRich) {
+    const pack = getTemplatePack("mail-digest");
+    if (isRich && pack.topPill) bodyEl.appendChild(createToolPillElement(pack.topPill));
+    if (isRich && pack.mailCard) bodyEl.appendChild(createMailDigestCardElement(pack.mailCard));
+
+    let i = 0;
+    let secIdx = 0;
+    while (i < paras.length) {
+      if (Array.isArray(pack.headings) && pack.headings.length > 0) {
+        bodyEl.appendChild(makeClaudeHeading(pack.headings[secIdx % pack.headings.length]));
+      }
+      const take = Math.min(paras.length - i, 3 + Math.floor(rng() * 3));
+      if (secIdx === 1) {
+        const ul = document.createElement("ul");
+        ul.className = "claude-list";
+        for (let k = 0; k < take; k++) {
+          const li = document.createElement("li");
+          appendDecoratedParagraph(li, paras[i + k], rng, pack, k === 0);
+          ul.appendChild(li);
+        }
+        bodyEl.appendChild(ul);
+      } else {
+        for (let k = 0; k < take; k++) {
+          const p = document.createElement("p");
+          appendDecoratedParagraph(p, paras[i + k], rng, pack, k === 0);
+          bodyEl.appendChild(p);
+        }
+      }
+      i += take;
+      secIdx += 1;
+    }
+    if (isRich) bodyEl.appendChild(createMsgActionsElement("Just now"));
+  }
+
+  function renderNpdScheduleTemplate(bodyEl, paras, rng, isRich) {
+    const pack = getTemplatePack("npd-schedule");
+    if (isRich && pack.topPill) bodyEl.appendChild(createToolPillElement(pack.topPill));
+    if (isRich && pack.gateCard) bodyEl.appendChild(createGateScheduleCardElement(pack.gateCard));
+
+    let i = 0;
+    let secIdx = 0;
+    while (i < paras.length) {
+      if (Array.isArray(pack.headings) && pack.headings.length > 0) {
+        bodyEl.appendChild(makeClaudeHeading(pack.headings[secIdx % pack.headings.length]));
+      }
+      const take = Math.min(paras.length - i, 3 + Math.floor(rng() * 3));
+      for (let k = 0; k < take; k++) {
+        const p = document.createElement("p");
+        appendDecoratedParagraph(p, paras[i + k], rng, pack, k === 0);
+        bodyEl.appendChild(p);
+      }
+      i += take;
+      secIdx += 1;
+    }
+    if (isRich) bodyEl.appendChild(createMsgActionsElement("Just now"));
+  }
+
+  function renderWeeklyProjectBriefTemplate(bodyEl, paras, rng, isRich) {
+    const pack = getTemplatePack("weekly-project-brief");
+    if (isRich && pack.topPill) bodyEl.appendChild(createToolPillElement(pack.topPill));
+    if (isRich && pack.briefCard) bodyEl.appendChild(createWeeklyBriefCardElement(pack.briefCard));
+
+    let i = 0;
+    let secIdx = 0;
+    while (i < paras.length) {
+      if (Array.isArray(pack.headings) && pack.headings.length > 0) {
+        bodyEl.appendChild(makeClaudeHeading(pack.headings[secIdx % pack.headings.length]));
+      }
+      const take = Math.min(paras.length - i, 3 + Math.floor(rng() * 3));
+      if (secIdx === 0 && take >= 2) {
+        const ul = document.createElement("ul");
+        ul.className = "claude-list";
+        for (let k = 0; k < take; k++) {
+          const li = document.createElement("li");
+          appendDecoratedParagraph(li, paras[i + k], rng, pack, k === 0);
+          ul.appendChild(li);
+        }
+        bodyEl.appendChild(ul);
+      } else {
+        for (let k = 0; k < take; k++) {
+          const p = document.createElement("p");
+          appendDecoratedParagraph(p, paras[i + k], rng, pack, k === 0);
+          bodyEl.appendChild(p);
+        }
+      }
+      i += take;
+      secIdx += 1;
+    }
+    if (isRich) bodyEl.appendChild(createMsgActionsElement("Just now"));
+  }
+
+  function renderDqaTestMatrixTemplate(bodyEl, paras, rng, isRich) {
+    const pack = getTemplatePack("dqa-test-matrix");
+    if (isRich && pack.topPill) bodyEl.appendChild(createToolPillElement(pack.topPill));
+    if (isRich && pack.qaCard) bodyEl.appendChild(createQaMatrixCardElement(pack.qaCard));
+
+    let i = 0;
+    let secIdx = 0;
+    let placedCallout = false;
+    while (i < paras.length) {
+      if (Array.isArray(pack.headings) && pack.headings.length > 0) {
+        bodyEl.appendChild(makeClaudeHeading(pack.headings[secIdx % pack.headings.length]));
+      }
+      const take = Math.min(paras.length - i, 3 + Math.floor(rng() * 3));
+      for (let k = 0; k < take; k++) {
+        const p = document.createElement("p");
+        appendDecoratedParagraph(p, paras[i + k], rng, pack, k === 0);
+        bodyEl.appendChild(p);
+      }
+      i += take;
+      secIdx += 1;
+      if (isRich && !placedCallout && pack.callout && (secIdx >= 1 || i >= paras.length)) {
+        bodyEl.appendChild(createCalloutElement(pack.callout));
+        placedCallout = true;
+      }
+    }
+    if (isRich && !placedCallout && pack.callout) bodyEl.appendChild(createCalloutElement(pack.callout));
+    if (isRich) bodyEl.appendChild(createMsgActionsElement("Just now"));
+  }
+
+  function createWikiCardElement(spec) {
+    const card = document.createElement("div");
+    card.className = "claude-wiki-card";
+    const hdr = document.createElement("div");
+    hdr.className = "claude-wiki-header";
+    const crumb = document.createElement("span");
+    crumb.className = "claude-wiki-crumb";
+    crumb.innerHTML =
+      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>';
+    const cText = document.createElement("span");
+    cText.textContent = (spec && spec.crumb) || "wiki / spaces / ENG";
+    crumb.appendChild(cText);
+    const meta = document.createElement("span");
+    meta.className = "claude-mail-meta";
+    meta.textContent = (spec && spec.meta) || "Docs MCP";
+    hdr.appendChild(crumb);
+    hdr.appendChild(meta);
+    card.appendChild(hdr);
+
+    const body = document.createElement("div");
+    body.className = "claude-wiki-body";
+    const title = document.createElement("div");
+    title.className = "claude-wiki-title";
+    title.textContent = (spec && spec.title) || "Technical Specification";
+    body.appendChild(title);
+
+    if (Array.isArray(spec && spec.badges) && spec.badges.length > 0) {
+      const bWrap = document.createElement("div");
+      bWrap.className = "claude-wiki-meta";
+      for (const b of spec.badges) {
+        const sp = document.createElement("span");
+        sp.textContent = b;
+        bWrap.appendChild(sp);
+      }
+      body.appendChild(bWrap);
+    }
+
+    if (Array.isArray(spec && spec.bullets) && spec.bullets.length > 0) {
+      const ul = document.createElement("ul");
+      ul.className = "claude-wiki-list";
+      for (const txt of spec.bullets) {
+        const li = document.createElement("li");
+        li.textContent = txt;
+        ul.appendChild(li);
+      }
+      body.appendChild(ul);
+    }
+
+    if (Array.isArray(spec && spec.tags) && spec.tags.length > 0) {
+      const tWrap = document.createElement("div");
+      tWrap.className = "claude-wiki-tags";
+      for (const tg of spec.tags) {
+        const sp = document.createElement("span");
+        sp.className = "claude-wiki-tag";
+        sp.textContent = `#${tg}`;
+        tWrap.appendChild(sp);
+      }
+      body.appendChild(tWrap);
+    }
+    card.appendChild(body);
+    return card;
+  }
+
+  function renderConfluenceWikiTemplate(bodyEl, paras, rng, isRich) {
+    const pack = getTemplatePack("confluence-wiki");
+    if (isRich && pack.topPill) bodyEl.appendChild(createToolPillElement(pack.topPill));
+    if (isRich && pack.wikiCard) bodyEl.appendChild(createWikiCardElement(pack.wikiCard));
+
+    let i = 0;
+    let secIdx = 0;
+    while (i < paras.length) {
+      if (Array.isArray(pack.headings) && pack.headings.length > 0) {
+        bodyEl.appendChild(makeClaudeHeading(pack.headings[secIdx % pack.headings.length]));
+      }
+      const take = Math.min(paras.length - i, 3 + Math.floor(rng() * 3));
+      if (secIdx === 1 && take >= 2) {
+        const ul = document.createElement("ul");
+        ul.className = "claude-list";
+        for (let k = 0; k < take; k++) {
+          const li = document.createElement("li");
+          appendDecoratedParagraph(li, paras[i + k], rng, pack, k === 0);
+          ul.appendChild(li);
+        }
+        bodyEl.appendChild(ul);
+      } else {
+        for (let k = 0; k < take; k++) {
+          const p = document.createElement("p");
+          appendDecoratedParagraph(p, paras[i + k], rng, pack, k === 0);
+          bodyEl.appendChild(p);
+        }
+      }
+      i += take;
+      secIdx += 1;
+    }
+    if (isRich) bodyEl.appendChild(createMsgActionsElement("Just now"));
+  }
+
+  function createGitLogCardElement(spec) {
+    const card = document.createElement("div");
+    card.className = "claude-git-card";
+    const hdr = document.createElement("div");
+    hdr.className = "claude-git-header";
+    const t = document.createElement("span");
+    t.textContent = (spec && spec.title) || "git log";
+    const m = document.createElement("span");
+    m.className = "claude-mail-meta";
+    m.textContent = (spec && spec.meta) || "";
+    hdr.appendChild(t);
+    hdr.appendChild(m);
+    card.appendChild(hdr);
+
+    for (const r of (spec && spec.rows) || []) {
+      const row = document.createElement("div");
+      row.className = "claude-git-row";
+      const hash = document.createElement("span");
+      hash.className = "claude-git-hash";
+      hash.textContent = r.hash || "0000000";
+
+      const main = document.createElement("div");
+      main.className = "claude-git-main";
+      const msg = document.createElement("div");
+      msg.className = "claude-git-msg";
+      msg.textContent = r.msg || "";
+      const meta = document.createElement("div");
+      meta.className = "claude-git-meta";
+      if (r.ticket) {
+        const tk = document.createElement("span");
+        tk.className = "claude-git-ticket";
+        tk.textContent = r.ticket;
+        meta.appendChild(tk);
+      }
+      const ad = document.createElement("span");
+      ad.textContent = [r.author, r.date].filter(Boolean).join(" · ");
+      meta.appendChild(ad);
+      main.appendChild(msg);
+      main.appendChild(meta);
+
+      const stats = document.createElement("span");
+      stats.className = "claude-git-stats";
+      const add = document.createElement("span");
+      add.className = "diff-add";
+      add.textContent = r.add || "+0";
+      const del = document.createElement("span");
+      del.className = "diff-del";
+      del.textContent = r.del || "-0";
+      stats.appendChild(add);
+      stats.appendChild(del);
+
+      row.appendChild(hash);
+      row.appendChild(main);
+      row.appendChild(stats);
+      card.appendChild(row);
+    }
+    return card;
+  }
+
+  function renderGitCommitLogTemplate(bodyEl, paras, rng, isRich) {
+    const pack = getTemplatePack("git-commit-log");
+    if (isRich && pack.topPill) bodyEl.appendChild(createToolPillElement(pack.topPill));
+    if (isRich && pack.gitCard) bodyEl.appendChild(createGitLogCardElement(pack.gitCard));
+
+    let i = 0;
+    let secIdx = 0;
+    while (i < paras.length) {
+      if (Array.isArray(pack.headings) && pack.headings.length > 0) {
+        bodyEl.appendChild(makeClaudeHeading(pack.headings[secIdx % pack.headings.length]));
+      }
+      const take = Math.min(paras.length - i, 3 + Math.floor(rng() * 3));
+      for (let k = 0; k < take; k++) {
+        const p = document.createElement("p");
+        appendDecoratedParagraph(p, paras[i + k], rng, pack, k === 0);
+        bodyEl.appendChild(p);
+      }
+      i += take;
+      secIdx += 1;
+    }
+    if (isRich) bodyEl.appendChild(createMsgActionsElement("Just now"));
+  }
+
+  function createSerialLogCardElement(spec) {
+    const card = document.createElement("div");
+    card.className = "claude-log-card";
+    const hdr = document.createElement("div");
+    hdr.className = "claude-log-header";
+    const t = document.createElement("span");
+    t.textContent = (spec && spec.title) || "debug_trace.log";
+    const m = document.createElement("span");
+    m.className = "claude-mail-meta";
+    m.textContent = (spec && spec.meta) || "";
+    hdr.appendChild(t);
+    hdr.appendChild(m);
+    card.appendChild(hdr);
+
+    const body = document.createElement("div");
+    body.className = "claude-log-body";
+    for (const r of (spec && spec.rows) || []) {
+      const lvl = String(r.lvl || "INFO").toUpperCase();
+      const row = document.createElement("div");
+      row.className =
+        "claude-log-row" +
+        (lvl === "ERR" || lvl === "ERROR"
+          ? " log-row-err"
+          : lvl === "WARN"
+          ? " log-row-warn"
+          : "");
+      const ts = document.createElement("span");
+      ts.className = "claude-log-ts";
+      ts.textContent = r.ts || "00:00:00.00";
+      const badge = document.createElement("span");
+      const lvlCls = lvl === "ERR" || lvl === "ERROR" ? "lvl-err" : lvl === "WARN" ? "lvl-warn" : "lvl-info";
+      badge.className = `claude-log-lvl ${lvlCls}`;
+      badge.textContent = lvl === "ERROR" ? "ERR" : lvl;
+      const msg = document.createElement("span");
+      msg.className = "claude-log-msg";
+      msg.textContent = r.msg || "";
+      row.appendChild(ts);
+      row.appendChild(badge);
+      row.appendChild(msg);
+      body.appendChild(row);
+    }
+    card.appendChild(body);
+    return card;
+  }
+
+  function renderSerialDebugLogTemplate(bodyEl, paras, rng, isRich) {
+    const pack = getTemplatePack("serial-debug-log");
+    if (isRich && pack.topPill) bodyEl.appendChild(createToolPillElement(pack.topPill));
+    if (isRich && pack.logCard) bodyEl.appendChild(createSerialLogCardElement(pack.logCard));
+
+    let i = 0;
+    let secIdx = 0;
+    while (i < paras.length) {
+      if (Array.isArray(pack.headings) && pack.headings.length > 0) {
+        bodyEl.appendChild(makeClaudeHeading(pack.headings[secIdx % pack.headings.length]));
+      }
+      const take = Math.min(paras.length - i, 3 + Math.floor(rng() * 3));
+      if (secIdx === 1 && take >= 2) {
+        const ol = document.createElement("ol");
+        ol.className = "claude-ol";
+        for (let k = 0; k < take; k++) {
+          const li = document.createElement("li");
+          appendDecoratedParagraph(li, paras[i + k], rng, pack, k === 0);
+          ol.appendChild(li);
+        }
+        bodyEl.appendChild(ol);
+      } else {
+        for (let k = 0; k < take; k++) {
+          const p = document.createElement("p");
+          appendDecoratedParagraph(p, paras[i + k], rng, pack, k === 0);
+          bodyEl.appendChild(p);
+        }
+      }
+      i += take;
+      secIdx += 1;
+    }
+    if (isRich) bodyEl.appendChild(createMsgActionsElement("Just now"));
+  }
+
+  function createSprintBoardCardElement(spec) {
+    const card = document.createElement("div");
+    card.className = "claude-sprint-card";
+    const hdr = document.createElement("div");
+    hdr.className = "claude-sprint-header";
+    const t = document.createElement("span");
+    t.textContent = (spec && spec.title) || "Sprint Board";
+    const m = document.createElement("span");
+    m.className = "claude-mail-meta";
+    m.textContent = (spec && spec.meta) || "";
+    hdr.appendChild(t);
+    hdr.appendChild(m);
+    card.appendChild(hdr);
+
+    const bar = document.createElement("div");
+    bar.className = "claude-sprint-bar";
+    const fill = document.createElement("div");
+    fill.className = "claude-sprint-fill";
+    fill.style.width = `${Math.max(4, Math.min(100, Number((spec && spec.pct) || 50)))}%`;
+    bar.appendChild(fill);
+    card.appendChild(bar);
+
+    const cols = document.createElement("div");
+    cols.className = "claude-sprint-cols";
+    for (const col of (spec && spec.columns) || []) {
+      const colEl = document.createElement("div");
+      colEl.className = "claude-sprint-col";
+      const items = Array.isArray(col.items) ? col.items : [];
+      const head = document.createElement("div");
+      head.className = "claude-sprint-col-head";
+      const hn = document.createElement("span");
+      hn.textContent = col.name || "";
+      const hc = document.createElement("span");
+      hc.textContent = String(col.count !== undefined ? col.count : items.length);
+      head.appendChild(hn);
+      head.appendChild(hc);
+      colEl.appendChild(head);
+
+      const dotCls = col.tone === "done" ? "dot-done" : col.tone === "prog" ? "dot-prog" : "dot-todo";
+      for (const it of items) {
+        const box = document.createElement("div");
+        box.className = "claude-sprint-item";
+        const keyRow = document.createElement("div");
+        keyRow.className = "claude-sprint-key";
+        const dot = document.createElement("span");
+        dot.className = `claude-sprint-dot ${dotCls}`;
+        const kt = document.createElement("span");
+        kt.textContent = it.key || "";
+        keyRow.appendChild(dot);
+        keyRow.appendChild(kt);
+        const ti = document.createElement("div");
+        ti.className = "claude-sprint-title";
+        ti.textContent = it.title || "";
+        box.appendChild(keyRow);
+        box.appendChild(ti);
+        colEl.appendChild(box);
+      }
+      cols.appendChild(colEl);
+    }
+    card.appendChild(cols);
+    return card;
+  }
+
+  function renderSprintBoardTemplate(bodyEl, paras, rng, isRich) {
+    const pack = getTemplatePack("sprint-board");
+    if (isRich && pack.topPill) bodyEl.appendChild(createToolPillElement(pack.topPill));
+    if (isRich && pack.sprintCard) bodyEl.appendChild(createSprintBoardCardElement(pack.sprintCard));
+
+    let i = 0;
+    let secIdx = 0;
+    while (i < paras.length) {
+      if (Array.isArray(pack.headings) && pack.headings.length > 0) {
+        bodyEl.appendChild(makeClaudeHeading(pack.headings[secIdx % pack.headings.length]));
+      }
+      const take = Math.min(paras.length - i, 3 + Math.floor(rng() * 3));
+      for (let k = 0; k < take; k++) {
+        const p = document.createElement("p");
+        appendDecoratedParagraph(p, paras[i + k], rng, pack, k === 0);
+        bodyEl.appendChild(p);
+      }
+      i += take;
+      secIdx += 1;
+    }
+    if (isRich) bodyEl.appendChild(createMsgActionsElement("Just now"));
+  }
+
+  function createMeetingCardElement(spec) {
+    const card = document.createElement("div");
+    card.className = "claude-meeting-card";
+    const hdr = document.createElement("div");
+    hdr.className = "claude-meeting-header";
+    const t = document.createElement("span");
+    t.textContent = (spec && spec.title) || "Meeting Notes";
+    const m = document.createElement("span");
+    m.className = "claude-mail-meta";
+    m.textContent = (spec && spec.meta) || "";
+    hdr.appendChild(t);
+    hdr.appendChild(m);
+    card.appendChild(hdr);
+
+    if (Array.isArray(spec && spec.attendees) && spec.attendees.length > 0) {
+      const chips = document.createElement("div");
+      chips.className = "claude-meeting-chips";
+      for (const name of spec.attendees) {
+        const ch = document.createElement("span");
+        ch.className = "claude-meeting-chip";
+        ch.textContent = name;
+        chips.appendChild(ch);
+      }
+      card.appendChild(chips);
+    }
+
+    if (Array.isArray(spec && spec.decisions) && spec.decisions.length > 0) {
+      const sec = document.createElement("div");
+      sec.className = "claude-meeting-sec";
+      const st = document.createElement("div");
+      st.className = "claude-meeting-sec-title";
+      st.textContent = "Decisions";
+      sec.appendChild(st);
+      const ul = document.createElement("ul");
+      ul.className = "claude-meeting-decisions";
+      for (const d of spec.decisions) {
+        const li = document.createElement("li");
+        li.textContent = d;
+        ul.appendChild(li);
+      }
+      sec.appendChild(ul);
+      card.appendChild(sec);
+    }
+
+    if (Array.isArray(spec && spec.actions) && spec.actions.length > 0) {
+      const sec = document.createElement("div");
+      sec.className = "claude-meeting-sec";
+      const st = document.createElement("div");
+      st.className = "claude-meeting-sec-title";
+      st.textContent = "Action Items";
+      sec.appendChild(st);
+      for (const act of spec.actions) {
+        const row = document.createElement("div");
+        row.className = "claude-meeting-item";
+        const box = document.createElement("span");
+        box.className = "claude-meeting-box" + (act.done ? " done" : "");
+        box.textContent = act.done ? "✓" : "";
+        const txt = document.createElement("span");
+        txt.textContent = act.text || "";
+        const ow = document.createElement("span");
+        ow.className = "claude-meeting-owner";
+        ow.textContent = act.owner || "TBD";
+        const due = document.createElement("span");
+        due.className = "claude-meeting-due";
+        due.textContent = act.due || "";
+        row.appendChild(box);
+        row.appendChild(txt);
+        row.appendChild(ow);
+        row.appendChild(due);
+        sec.appendChild(row);
+      }
+      card.appendChild(sec);
+    }
+    return card;
+  }
+
+  function renderMeetingActionItemsTemplate(bodyEl, paras, rng, isRich) {
+    const pack = getTemplatePack("meeting-action-items");
+    if (isRich && pack.topPill) bodyEl.appendChild(createToolPillElement(pack.topPill));
+    if (isRich && pack.meetingCard) bodyEl.appendChild(createMeetingCardElement(pack.meetingCard));
+
+    let i = 0;
+    let secIdx = 0;
+    while (i < paras.length) {
+      if (Array.isArray(pack.headings) && pack.headings.length > 0) {
+        bodyEl.appendChild(makeClaudeHeading(pack.headings[secIdx % pack.headings.length]));
+      }
+      const take = Math.min(paras.length - i, 3 + Math.floor(rng() * 3));
+      if (secIdx === 0 && take >= 2) {
+        const ul = document.createElement("ul");
+        ul.className = "claude-list";
+        for (let k = 0; k < take; k++) {
+          const li = document.createElement("li");
+          appendDecoratedParagraph(li, paras[i + k], rng, pack, k === 0);
+          ul.appendChild(li);
+        }
+        bodyEl.appendChild(ul);
+      } else {
+        for (let k = 0; k < take; k++) {
+          const p = document.createElement("p");
+          appendDecoratedParagraph(p, paras[i + k], rng, pack, k === 0);
+          bodyEl.appendChild(p);
+        }
+      }
+      i += take;
+      secIdx += 1;
+    }
+    if (isRich) bodyEl.appendChild(createMsgActionsElement("Just now"));
+  }
+
+  function createMemoryRulesCardElement(spec) {
+    const card = document.createElement("div");
+    card.className = "claude-memory-card";
+    const hdr = document.createElement("div");
+    hdr.className = "claude-memory-header";
+    const left = document.createElement("span");
+    left.className = "claude-memory-title";
+    left.innerHTML =
+      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+    const lt = document.createElement("span");
+    lt.textContent = (spec && spec.title) || "Added to memory";
+    left.appendChild(lt);
+    const undo = document.createElement("span");
+    undo.className = "claude-memory-undo";
+    undo.textContent = (spec && spec.undoLabel) || "Undo";
+    hdr.appendChild(left);
+    hdr.appendChild(undo);
+    card.appendChild(hdr);
+
+    for (const it of (spec && spec.items) || []) {
+      const row = document.createElement("div");
+      row.className = "claude-memory-row";
+      const badge = document.createElement("span");
+      const cls = it.tone === "upd" ? "mem-upd" : "mem-new";
+      badge.className = `claude-memory-badge ${cls}`;
+      badge.textContent = it.tag || "NEW";
+      const txt = document.createElement("span");
+      txt.className = "claude-memory-text";
+      txt.textContent = it.text || "";
+      row.appendChild(badge);
+      row.appendChild(txt);
+      card.appendChild(row);
+    }
+    return card;
+  }
+
+  function renderMemoryRulesTemplate(bodyEl, paras, rng, isRich) {
+    const pack = getTemplatePack("memory-rules");
+    if (isRich && pack.memoryCard) bodyEl.appendChild(createMemoryRulesCardElement(pack.memoryCard));
+
+    let i = 0;
+    let secIdx = 0;
+    while (i < paras.length) {
+      if (secIdx > 0 && Array.isArray(pack.headings) && pack.headings.length > 0) {
+        bodyEl.appendChild(makeClaudeHeading(pack.headings[(secIdx - 1) % pack.headings.length]));
+      }
+      const take = Math.min(paras.length - i, 3 + Math.floor(rng() * 3));
+      for (let k = 0; k < take; k++) {
+        const p = document.createElement("p");
+        appendDecoratedParagraph(p, paras[i + k], rng, pack, k === 0);
+        bodyEl.appendChild(p);
+      }
+      i += take;
+      secIdx += 1;
+    }
+    if (isRich) bodyEl.appendChild(createMsgActionsElement("Just now"));
+  }
+
   function renderClaudeFormattedBody(bodyEl, ch, mode) {
     bodyEl.innerHTML = "";
     const paras = ch.paragraphs || [];
@@ -3412,6 +4485,36 @@
         break;
       case "decision-matrix":
         renderDecisionMatrixTemplate(bodyEl, paras, rng, isRich);
+        break;
+      case "mail-digest":
+        renderMailDigestTemplate(bodyEl, paras, rng, isRich);
+        break;
+      case "npd-schedule":
+        renderNpdScheduleTemplate(bodyEl, paras, rng, isRich);
+        break;
+      case "weekly-project-brief":
+        renderWeeklyProjectBriefTemplate(bodyEl, paras, rng, isRich);
+        break;
+      case "dqa-test-matrix":
+        renderDqaTestMatrixTemplate(bodyEl, paras, rng, isRich);
+        break;
+      case "confluence-wiki":
+        renderConfluenceWikiTemplate(bodyEl, paras, rng, isRich);
+        break;
+      case "git-commit-log":
+        renderGitCommitLogTemplate(bodyEl, paras, rng, isRich);
+        break;
+      case "serial-debug-log":
+        renderSerialDebugLogTemplate(bodyEl, paras, rng, isRich);
+        break;
+      case "sprint-board":
+        renderSprintBoardTemplate(bodyEl, paras, rng, isRich);
+        break;
+      case "meeting-action-items":
+        renderMeetingActionItemsTemplate(bodyEl, paras, rng, isRich);
+        break;
+      case "memory-rules":
+        renderMemoryRulesTemplate(bodyEl, paras, rng, isRich);
         break;
       case "jira-report":
       default:
@@ -4120,12 +5223,20 @@
         showToast(nextVal ? "已開啟輸入框打字即時偽裝" : "已關閉輸入框打字即時偽裝");
       } else if (low === "/prefetch") {
         el("btn-toc-prefetch").click();
+      } else if (low === "/download-all") {
+        await triggerDownloadBook();
+      } else if (low === "/export-txt") {
+        await triggerExportTxt(true);
+      } else if (low === "/export-cached") {
+        await triggerExportTxt(false);
       } else if (low === "/import") {
         el("btn-import-local").click();
       } else if (low === "/updates") {
         el("btn-check-updates").click();
+      } else if (low === "/sync-disguise") {
+        await runDisguiseSync(false);
       } else {
-        showToast("可用指令：/next, /prev, /reload, /<章號>, /s <關鍵字>, /toc, /books, /boss, /demo, /zh, /style, /stream, /toc-disguise, /input-disguise, /prefetch, /import, /updates");
+        showToast("可用指令：/next, /prev, /reload, /<章號>, /s <關鍵字>, /toc, /books, /boss, /demo, /zh, /style, /stream, /toc-disguise, /input-disguise, /prefetch, /download-all, /export-txt, /export-cached, /import, /updates, /sync-disguise");
       }
       return;
     }
@@ -4488,6 +5599,89 @@
       showToast(nextVal ? "已偽裝左側目錄與書名" : "已顯示真實章節目錄");
     });
 
+    function updatePrefetchBar(st, labelPrefix) {
+      const done = Number(st.done || 0);
+      const total = Math.max(1, Number(st.total || 1));
+      const dl = Number(st.downloaded ?? Math.max(0, done - Number(st.cached_skipped || 0) - Number(st.failed || 0)));
+      const skip = Number(st.cached_skipped || 0);
+      const pct = Math.max(0, Math.min(100, Math.round((done / total) * 100)));
+      el("prefetch-bar").classList.remove("hidden");
+      el("prefetch-text").textContent = `${labelPrefix}：${done}/${st.total}（新抓 ${dl} · 略過 ${skip}）`;
+      if (el("prefetch-progress-fill")) {
+        el("prefetch-progress-fill").style.width = `${pct}%`;
+      }
+    }
+
+    function startPrefetchMonitor(labelPrefix) {
+      clearInterval(state.prefetchTimer);
+      state.prefetchTimer = setInterval(async () => {
+        const st = await apiCall("get_prefetch_status");
+        if (!st || !st.ok) {
+          clearInterval(state.prefetchTimer);
+          return;
+        }
+        updatePrefetchBar(st, labelPrefix);
+        if (!st.running) {
+          clearInterval(state.prefetchTimer);
+          el("prefetch-bar").classList.add("hidden");
+          if (el("prefetch-progress-fill")) el("prefetch-progress-fill").style.width = "0%";
+          const dl = Number(st.downloaded ?? Math.max(0, st.done - st.cached_skipped - st.failed));
+          if (st.stopped_reason) {
+            showToast(st.stopped_reason, 5500);
+          } else if (st.exported_chapters > 0 && st.export_path) {
+            showToast(`匯出完成：${st.export_path}（共 ${st.exported_chapters} 章）`, 5000);
+          } else if (st.cancel) {
+            showToast(`已停止下載（保留新抓 ${dl} 章，下次可續傳）`, 3600);
+          } else {
+            const failNote = st.failed > 0 ? `，失敗 ${st.failed} 章` : "";
+            showToast(`${labelPrefix}完成：新下載 ${dl} 章，已快取 ${st.cached_skipped} 章${failNote}`, 4200);
+          }
+        }
+      }, 650);
+    }
+
+    async function triggerDownloadBook() {
+      if (!state.activeBook) {
+        showToast("請先開啟小說");
+        return;
+      }
+      const res = await apiCall("start_download_book", state.activeBook.book_id, 0.5, 1.1, null);
+      if (!res || !res.ok) {
+        showToast(res ? res.error : "無法啟動整本下載", 3500);
+        return;
+      }
+      if (!res.running) {
+        showToast(`本書共 ${res.total} 章皆已在離線快取中`);
+        return;
+      }
+      switchLeftPanel("toc");
+      updatePrefetchBar(res, "下載整本");
+      showToast("已開始慢慢下載整本（支援斷點續傳）", 2600);
+      startPrefetchMonitor("下載整本");
+    }
+
+    async function triggerExportTxt(downloadMissing = true) {
+      if (!state.activeBook) {
+        showToast("請先開啟小說");
+        return;
+      }
+      const res = await apiCall("export_book_txt", state.activeBook.book_id, null, downloadMissing);
+      if (!res || res.cancelled) return;
+      if (!res.ok) {
+        showToast(res.error || "匯出失敗", 4000);
+        return;
+      }
+      if (res.downloading) {
+        switchLeftPanel("toc");
+        updatePrefetchBar(res, "下載並匯出");
+        showToast("偵測到尚未快取章節，將於背景慢慢補抓後自動匯出 TXT", 3500);
+        startPrefetchMonitor("下載並匯出");
+      } else {
+        const missNote = res.missing > 0 ? `（略過未快取 ${res.missing} 章）` : "";
+        showToast(`匯出完成：${res.path}（共 ${res.exported} 章）${missNote}`, 5000);
+      }
+    }
+
     el("btn-toc-prefetch").addEventListener("click", async () => {
       if (!state.activeBook) {
         showToast("請先開啟小說");
@@ -4503,30 +5697,31 @@
         showToast(`接下來 ${res.total} 章皆已在快取中`);
         return;
       }
-      el("prefetch-bar").classList.remove("hidden");
-      el("prefetch-text").textContent = `背景預載中：${res.done}/${res.total}`;
-      clearInterval(state.prefetchTimer);
-      state.prefetchTimer = setInterval(async () => {
-        const st = await apiCall("get_prefetch_status");
-        if (!st || !st.ok) {
-          clearInterval(state.prefetchTimer);
-          return;
-        }
-        el("prefetch-text").textContent = `背景預載中：${st.done}/${st.total}`;
-        if (!st.running) {
-          clearInterval(state.prefetchTimer);
-          el("prefetch-bar").classList.add("hidden");
-          const downloaded = Math.max(0, st.done - st.cached_skipped - st.failed);
-          showToast(`預載完成：新下載 ${downloaded} 章，已快取 ${st.cached_skipped} 章`);
-        }
-      }, 650);
+      updatePrefetchBar(res, "背景預載");
+      startPrefetchMonitor("背景預載");
     });
+
+    if (el("btn-download-book")) {
+      el("btn-download-book").addEventListener("click", () => {
+        const drawer = el("side-more-drawer");
+        if (drawer) drawer.classList.add("hidden");
+        triggerDownloadBook();
+      });
+    }
+    if (el("btn-export-txt")) {
+      el("btn-export-txt").addEventListener("click", () => {
+        const drawer = el("side-more-drawer");
+        if (drawer) drawer.classList.add("hidden");
+        triggerExportTxt(true);
+      });
+    }
 
     el("btn-prefetch-cancel").addEventListener("click", async () => {
       clearInterval(state.prefetchTimer);
       await apiCall("cancel_prefetch_batch");
       el("prefetch-bar").classList.add("hidden");
-      showToast("已停止背景預載");
+      if (el("prefetch-progress-fill")) el("prefetch-progress-fill").style.width = "0%";
+      showToast("已停止下載（已抓章節已保留，下次可續傳）");
     });
 
     el("btn-import-local").addEventListener("click", async () => {
@@ -4675,6 +5870,21 @@
       }
     });
 
+    if (el("btn-sync-save")) {
+      el("btn-sync-save").addEventListener("click", async () => {
+        const res = await apiCall("save_sync_config", readSyncPatchFromDom());
+        if (res && res.ok) {
+          applySyncConfigToDom(res);
+          showToast("已儲存本機同步設定（Token 不會進入 Git）");
+        } else {
+          showToast((res && res.error) || "儲存失敗");
+        }
+      });
+    }
+    if (el("btn-sync-now")) {
+      el("btn-sync-now").addEventListener("click", () => runDisguiseSync(true));
+    }
+
     // More menu
     el("btn-more-menu").addEventListener("click", (e) => {
       e.stopPropagation();
@@ -4686,6 +5896,8 @@
         const act = item.dataset.action;
         if (act === "reload") await reloadCurrentChapter();
         else if (act === "refresh-toc") el("btn-toc-refresh").click();
+        else if (act === "download-book") await triggerDownloadBook();
+        else if (act === "export-txt") await triggerExportTxt(true);
         else if (act === "demo") applyStatePayload(await apiCall("open_demo"), 0, { stream: true });
         else if (act === "copy-chapter" && state.chapter) {
           try {
@@ -4917,10 +6129,77 @@
     });
   }
 
+  function applySyncConfigToDom(cfg) {
+    if (!cfg || !el("sync-jira-url")) return;
+    el("sync-jira-url").value = cfg.jira_base_url || "";
+    el("sync-jira-email").value = cfg.jira_email || "";
+    el("sync-jira-token").value = "";
+    el("sync-jira-jql").value = cfg.jira_jql || "";
+    el("sync-export-dir").value = cfg.export_dir || "";
+    const hintEl = el("sync-token-hint");
+    if (hintEl) {
+      hintEl.textContent = cfg.has_token ? `已存 (${cfg.token_hint || "••••"})` : "未設定";
+    }
+    const statusEl = el("sync-status");
+    if (statusEl) {
+      if (cfg.last_synced_at) {
+        const srcText = (cfg.sources || []).join(", ") || "local";
+        const c = cfg.counts || {};
+        statusEl.textContent = `上次同步：${cfg.last_synced_at.replace("T", " ").replace("Z", " UTC")}\n來源：${srcText} · 工單 ${c.tickets ?? 0} / 信件 ${c.mail_rows ?? 0} / 週報 ${c.brief_sections ?? 0}`;
+      } else {
+        statusEl.textContent = "尚未同步（設定只存於本機 sync.local.json）";
+      }
+    }
+  }
+
+  function readSyncPatchFromDom() {
+    return {
+      jira_base_url: el("sync-jira-url") ? el("sync-jira-url").value.trim() : "",
+      jira_email: el("sync-jira-email") ? el("sync-jira-email").value.trim() : "",
+      jira_api_token: el("sync-jira-token") ? el("sync-jira-token").value.trim() : "",
+      jira_jql: el("sync-jira-jql") ? el("sync-jira-jql").value.trim() : "",
+      export_dir: el("sync-export-dir") ? el("sync-export-dir").value.trim() : "",
+    };
+  }
+
+  async function runDisguiseSync(includeDomPatch = true) {
+    const statusEl = el("sync-status");
+    const btn = el("btn-sync-now");
+    if (btn) btn.disabled = true;
+    if (statusEl) statusEl.textContent = "正在同步偽裝資料...";
+    showToast("正在同步本機偽裝資料...", 2200);
+    try {
+      const patch = includeDomPatch ? readSyncPatchFromDom() : null;
+      const res = await apiCall("sync_disguise_now", patch);
+      if (!res) return;
+      if (res.sync_config) applySyncConfigToDom(res.sync_config);
+      if (res.disguise) {
+        applyDisguiseProfile(res.disguise);
+        renderChapter({ stream: false });
+        renderToc();
+      }
+      const warns = Array.isArray(res.warnings) && res.warnings.length ? `\n提醒：${res.warnings.join("；")}` : "";
+      if (res.ok) {
+        const c = res.counts || {};
+        if (statusEl) {
+          statusEl.textContent = `同步完成：工單 ${c.tickets ?? 0}、信件 ${c.mail_rows ?? 0}、週報 ${c.brief_sections ?? 0}${warns}`;
+        }
+        showToast("已同步並套用最新偽裝模板");
+      } else {
+        if (statusEl) statusEl.textContent = `同步未完成${warns}`;
+        showToast((res.warnings && res.warnings[0]) || "沒有找到可同步的資料", 4000);
+      }
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
   async function init() {
     bindEvents();
     const res = await apiCall("get_init_state");
     applyStatePayload(res);
+    const syncCfg = await apiCall("get_sync_config");
+    if (syncCfg && syncCfg.ok) applySyncConfigToDom(syncCfg);
   }
 
   window.addEventListener("pywebviewready", init);

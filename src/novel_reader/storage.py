@@ -42,6 +42,7 @@ class Storage:
         self.settings_path = self.data_dir / "settings.json"
         self.ad_rules_path = self.data_dir / "ad_rules.txt"
         self.disguise_path = self.data_dir / "disguise.json"
+        self.sync_config_path = self.data_dir / "sync.local.json"
         self._init_db()
 
     def _connect(self) -> sqlite3.Connection:
@@ -284,6 +285,27 @@ class Storage:
         with self._connect() as conn:
             conn.execute("DELETE FROM chapter_cache WHERE url = ?", (url,))
 
+    def get_book_cache_stats(self, book_id: str) -> dict[str, int]:
+        """Return total TOC chapter count and cached chapter count for a book."""
+        with self._connect() as conn:
+            total_row = conn.execute(
+                "SELECT COUNT(*) AS cnt FROM chapters WHERE book_id = ?",
+                (book_id,),
+            ).fetchone()
+            cached_row = conn.execute(
+                """
+                SELECT COUNT(*) AS cnt
+                FROM chapters c
+                JOIN chapter_cache cc ON c.url = cc.url
+                WHERE c.book_id = ?
+                """,
+                (book_id,),
+            ).fetchone()
+        return {
+            "total": int(total_row["cnt"]) if total_row else 0,
+            "cached": int(cached_row["cnt"]) if cached_row else 0,
+        }
+
     def search_cached_chapters(
         self,
         book_id: str,
@@ -394,3 +416,19 @@ class Storage:
         """Persist local-only personal disguise profile to disguise.json."""
         payload = json.dumps(profile, ensure_ascii=False, indent=2)
         self.disguise_path.write_text(payload, encoding="utf-8")
+
+    def load_sync_config(self) -> dict[str, Any]:
+        """Load optional local-only sync configuration from sync.local.json."""
+        if not self.sync_config_path.exists():
+            return {}
+        try:
+            raw = self.sync_config_path.read_text(encoding="utf-8")
+            data = json.loads(raw)
+            return data if isinstance(data, dict) else {}
+        except (OSError, json.JSONDecodeError):
+            return {}
+
+    def save_sync_config(self, data: dict[str, Any]) -> None:
+        """Persist local-only sync configuration to sync.local.json."""
+        payload = json.dumps(data, ensure_ascii=False, indent=2)
+        self.sync_config_path.write_text(payload, encoding="utf-8")

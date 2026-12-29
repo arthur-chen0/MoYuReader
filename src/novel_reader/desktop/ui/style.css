@@ -432,17 +432,36 @@ body.resizing * {
 }
 .prefetch-bar {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
+  flex-direction: column;
+  gap: 5px;
   background: var(--bg-surface);
   border: 1px solid var(--border);
   border-left: 2px solid #d97757;
   border-radius: 6px;
-  padding: 4px 7px;
+  padding: 5px 8px;
   margin-bottom: 6px;
   font-size: 11px;
   color: var(--text-muted);
+}
+.prefetch-bar-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.prefetch-progress {
+  height: 3px;
+  width: 100%;
+  background: #2a2a27;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.prefetch-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: #d97757;
+  border-radius: 999px;
+  transition: width 0.25s ease;
 }
 .toc-pinned-section {
   padding: 2px 0 4px;
@@ -748,6 +767,61 @@ body.resizing * {
 input[type="range"] {
   width: 100%;
   accent-color: #9a9893;
+}
+
+.sync-details {
+  margin-top: 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #1b1b19;
+  padding: 8px 10px;
+}
+.sync-details summary {
+  cursor: pointer;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-main);
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  user-select: none;
+}
+.sync-details summary::-webkit-details-marker {
+  display: none;
+}
+.sync-details summary::after {
+  content: "›";
+  color: var(--text-dim);
+  transition: transform 0.15s ease;
+}
+.sync-details[open] summary::after {
+  transform: rotate(90deg);
+}
+.sync-fields {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sync-fields .setting-label {
+  margin-bottom: 0;
+  margin-top: 2px;
+}
+.sync-btn-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+.sync-btn-row .primary-btn {
+  flex: 1;
+}
+.sync-status {
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.45;
+  white-space: pre-wrap;
+  margin-top: 4px;
 }
 
 /* Sidebar Bottom Account Bar */
@@ -1991,6 +2065,928 @@ input[type="range"] {
 
 .claude-compare-list li {
   margin-bottom: 3px;
+}
+
+/* ==================== Mail Digest Card Template ==================== */
+.claude-mail-card {
+  background: #181817;
+  border: 1px solid #2d2d2a;
+  border-radius: 10px;
+  margin: 12px 0 16px;
+  overflow: hidden;
+  font-family: var(--font-sans);
+}
+
+.claude-mail-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 13px;
+  background: #1e1e1c;
+  border-bottom: 1px solid #282825;
+  font-size: 12px;
+  font-weight: 600;
+  color: #eceae4;
+}
+
+.claude-mail-meta {
+  font-size: 11px;
+  font-weight: 500;
+  color: #9e9c96;
+  font-family: var(--font-mono);
+}
+
+.claude-mail-row {
+  display: grid;
+  grid-template-columns: 74px 108px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 13px;
+  border-bottom: 1px solid #232321;
+  font-size: 12px;
+}
+
+.claude-mail-row:last-child {
+  border-bottom: none;
+}
+
+.claude-mail-time {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: #87857f;
+  white-space: nowrap;
+}
+
+.claude-mail-sender {
+  color: #cfcdc6;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.claude-mail-subj {
+  color: #e6e4de;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.claude-mail-tag {
+  font-size: 10px;
+  font-weight: 600;
+  font-family: var(--font-mono);
+  padding: 1px 6px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.tag-action {
+  color: #fcd34d;
+  background: rgba(251, 191, 36, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.35);
+}
+
+.tag-urgent {
+  color: #ff948d;
+  background: rgba(248, 81, 73, 0.15);
+  border: 1px solid rgba(248, 81, 73, 0.4);
+}
+
+.tag-fyi {
+  color: #a8a69f;
+  background: #242422;
+  border: 1px solid #353531;
+}
+
+/* ==================== NPD Gate Schedule Card Template ==================== */
+.claude-gate-card {
+  background: #181817;
+  border: 1px solid #2d2d2a;
+  border-radius: 10px;
+  margin: 12px 0 16px;
+  overflow: hidden;
+  font-family: var(--font-sans);
+}
+
+.claude-gate-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 13px;
+  background: #1e1e1c;
+  border-bottom: 1px solid #282825;
+  font-size: 12px;
+  font-weight: 600;
+  color: #eceae4;
+}
+
+.claude-gate-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 1.1fr) minmax(110px, 1fr) 82px 70px auto;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 13px;
+  border-bottom: 1px solid #232321;
+  font-size: 12px;
+}
+
+.claude-gate-row:last-child {
+  border-bottom: none;
+}
+
+.claude-gate-name {
+  color: #eceae4;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.claude-gate-next {
+  color: #a8a69f;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.claude-gate-date {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: #c8c6bf;
+  white-space: nowrap;
+}
+
+.claude-gate-bar {
+  height: 6px;
+  background: #2b2b28;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.claude-gate-fill {
+  height: 100%;
+  background: #60a5fa;
+  border-radius: 999px;
+}
+
+.claude-gate-badge {
+  font-size: 10px;
+  font-weight: 600;
+  font-family: var(--font-mono);
+  padding: 1px 6px;
+  border-radius: 999px;
+  white-space: nowrap;
+  text-align: center;
+}
+
+.gate-ok {
+  color: #4ade80;
+  background: rgba(74, 222, 128, 0.12);
+  border: 1px solid rgba(74, 222, 128, 0.28);
+}
+
+.gate-warn {
+  color: #fcd34d;
+  background: rgba(251, 191, 36, 0.13);
+  border: 1px solid rgba(251, 191, 36, 0.34);
+}
+
+.gate-late {
+  color: #ff948d;
+  background: rgba(248, 81, 73, 0.14);
+  border: 1px solid rgba(248, 81, 73, 0.38);
+}
+
+/* ==================== Weekly Project Brief (Wiki Draft) Template ==================== */
+.claude-brief-card {
+  background: #171716;
+  border: 1px solid #2d2d2a;
+  border-radius: 10px;
+  margin: 12px 0 16px;
+  overflow: hidden;
+  font-family: var(--font-sans);
+}
+
+.claude-brief-crumb {
+  padding: 7px 13px;
+  background: #1e1e1c;
+  border-bottom: 1px solid #282825;
+  font-size: 11.5px;
+  color: #9e9c96;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+}
+
+.claude-brief-sec {
+  padding: 10px 14px;
+  border-bottom: 1px solid #242422;
+}
+
+.claude-brief-sec:last-child {
+  border-bottom: none;
+}
+
+.claude-brief-sec-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 5px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #f0eee9;
+}
+
+.claude-brief-key {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  color: #6b9eff;
+}
+
+.claude-brief-new {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #10233d;
+  background: #7ab3ff;
+  padding: 0 5px;
+  border-radius: 4px;
+  letter-spacing: 0.03em;
+}
+
+.claude-brief-tbc {
+  font-size: 10px;
+  font-family: var(--font-mono);
+  color: #fcd34d;
+  background: rgba(251, 191, 36, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  padding: 0 5px;
+  border-radius: 4px;
+  margin-left: 5px;
+}
+
+.claude-brief-list {
+  margin: 0;
+  padding-left: 17px;
+  font-size: 12px;
+  line-height: 1.52;
+  color: #d6d4ce;
+}
+
+.claude-brief-list li {
+  margin-bottom: 3px;
+}
+
+/* ==================== DQA Test Matrix Card Template ==================== */
+.claude-qa-card {
+  background: #181817;
+  border: 1px solid #2d2d2a;
+  border-radius: 10px;
+  margin: 12px 0 16px;
+  overflow: hidden;
+  font-family: var(--font-sans);
+}
+
+.claude-qa-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 13px;
+  background: #1e1e1c;
+  border-bottom: 1px solid #282825;
+  font-size: 12px;
+  font-weight: 600;
+  color: #eceae4;
+}
+
+.claude-qa-row {
+  display: grid;
+  grid-template-columns: minmax(115px, 1.1fr) minmax(95px, 1fr) 88px 66px 76px;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 13px;
+  border-bottom: 1px solid #232321;
+  font-size: 12px;
+}
+
+.claude-qa-row:last-child {
+  border-bottom: none;
+}
+
+.claude-qa-proj {
+  color: #eceae4;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.claude-qa-round {
+  color: #a8a69f;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.claude-qa-dates {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: #c8c6bf;
+  white-space: nowrap;
+}
+
+.claude-qa-owner {
+  font-size: 11px;
+  color: #b5b3ac;
+  background: #242422;
+  border: 1px solid #33332f;
+  border-radius: 999px;
+  padding: 1px 7px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.claude-qa-bar {
+  display: flex;
+  height: 7px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: #2b2b28;
+  gap: 1px;
+}
+
+.qa-seg-pass { background: #3fb950; }
+.qa-seg-open { background: #60a5fa; }
+.qa-seg-block { background: #f87171; }
+
+/* ==================== Confluence Wiki Card Template ==================== */
+.claude-wiki-card {
+  background: #171716;
+  border: 1px solid #2d2d2a;
+  border-radius: 10px;
+  margin: 12px 0 16px;
+  overflow: hidden;
+  font-family: var(--font-sans);
+}
+
+.claude-wiki-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 13px;
+  background: #1e1e1c;
+  border-bottom: 1px solid #282825;
+  font-size: 11.5px;
+}
+
+.claude-wiki-crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #9e9c96;
+  font-family: var(--font-mono);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.claude-wiki-crumb svg {
+  color: #60a5fa;
+  flex-shrink: 0;
+}
+
+.claude-wiki-body {
+  padding: 11px 14px 12px;
+}
+
+.claude-wiki-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #f0eee9;
+  margin-bottom: 6px;
+}
+
+.claude-wiki-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 9px;
+}
+
+.claude-wiki-meta span {
+  font-size: 10.5px;
+  color: #b5b3ac;
+  background: #232321;
+  border: 1px solid #32322e;
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+
+.claude-wiki-list {
+  margin: 0;
+  padding-left: 17px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: #d6d4ce;
+}
+
+.claude-wiki-list li {
+  margin-bottom: 4px;
+}
+
+.claude-wiki-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid #252522;
+}
+
+.claude-wiki-tag {
+  font-size: 10.5px;
+  font-family: var(--font-mono);
+  color: #7cc0ff;
+  background: rgba(59, 130, 246, 0.12);
+  border: 1px solid rgba(59, 130, 246, 0.28);
+  border-radius: 5px;
+  padding: 1px 7px;
+}
+
+/* ==================== Git Commit Log Card Template ==================== */
+.claude-git-card {
+  background: #171716;
+  border: 1px solid #2d2d2a;
+  border-radius: 10px;
+  margin: 12px 0 16px;
+  overflow: hidden;
+  font-family: var(--font-sans);
+}
+
+.claude-git-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 13px;
+  background: #1e1e1c;
+  border-bottom: 1px solid #282825;
+  font-size: 12px;
+  font-weight: 600;
+  color: #eceae4;
+}
+
+.claude-git-row {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 13px;
+  border-bottom: 1px solid #232321;
+  font-size: 12px;
+}
+
+.claude-git-row:last-child {
+  border-bottom: none;
+}
+
+.claude-git-hash {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: #93c5fd;
+  background: rgba(59, 130, 246, 0.12);
+  border: 1px solid rgba(59, 130, 246, 0.3);
+  border-radius: 5px;
+  padding: 1px 6px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.claude-git-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.claude-git-msg {
+  color: #e6e4de;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.claude-git-meta {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  color: #8f8d88;
+}
+
+.claude-git-ticket {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: #c4b5fd;
+  background: rgba(139, 92, 246, 0.14);
+  border: 1px solid rgba(139, 92, 246, 0.3);
+  border-radius: 4px;
+  padding: 0 5px;
+}
+
+.claude-git-stats {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  white-space: nowrap;
+  display: inline-flex;
+  gap: 5px;
+}
+
+/* ==================== Serial / Service Debug Log Template ==================== */
+.claude-log-card {
+  background: #141413;
+  border: 1px solid #2d2d2a;
+  border-radius: 10px;
+  margin: 12px 0 16px;
+  overflow: hidden;
+  font-family: var(--font-mono);
+}
+
+.claude-log-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 12px;
+  background: #1b1b1a;
+  border-bottom: 1px solid #282825;
+  font-size: 11.5px;
+  color: #d6d4ce;
+}
+
+.claude-log-body {
+  padding: 6px 0;
+  overflow-x: auto;
+}
+
+.claude-log-row {
+  display: grid;
+  grid-template-columns: 76px 46px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 8px;
+  padding: 3px 12px;
+  font-size: 11.5px;
+  line-height: 1.52;
+  color: #c8c6bf;
+}
+
+.log-row-warn {
+  background: rgba(251, 191, 36, 0.06);
+}
+
+.log-row-err {
+  background: rgba(248, 81, 73, 0.09);
+  color: #ffd5d2;
+}
+
+.claude-log-ts {
+  color: #77756f;
+  white-space: nowrap;
+}
+
+.claude-log-lvl {
+  font-size: 10px;
+  font-weight: 700;
+  text-align: center;
+  border-radius: 4px;
+  padding: 0 4px;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+
+.lvl-info {
+  color: #7cc0ff;
+  background: rgba(59, 130, 246, 0.14);
+}
+
+.lvl-warn {
+  color: #fcd34d;
+  background: rgba(251, 191, 36, 0.15);
+}
+
+.lvl-err {
+  color: #ff948d;
+  background: rgba(248, 81, 73, 0.18);
+}
+
+.claude-log-msg {
+  white-space: pre-wrap;
+  word-break: break-word;
+  min-width: 0;
+}
+
+/* ==================== Sprint Board Kanban Card Template ==================== */
+.claude-sprint-card {
+  background: #171716;
+  border: 1px solid #2d2d2a;
+  border-radius: 10px;
+  margin: 12px 0 16px;
+  overflow: hidden;
+  font-family: var(--font-sans);
+}
+
+.claude-sprint-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 13px;
+  background: #1e1e1c;
+  border-bottom: 1px solid #282825;
+  font-size: 12px;
+  font-weight: 600;
+  color: #eceae4;
+}
+
+.claude-sprint-bar {
+  height: 4px;
+  background: #252522;
+  width: 100%;
+}
+
+.claude-sprint-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #3b82f6, #3fb950);
+}
+
+.claude-sprint-cols {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 10px 11px 11px;
+}
+
+.claude-sprint-col {
+  background: #141413;
+  border: 1px solid #262623;
+  border-radius: 8px;
+  padding: 7px 8px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.claude-sprint-col-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #9e9c96;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding-bottom: 3px;
+  border-bottom: 1px solid #222220;
+}
+
+.claude-sprint-item {
+  background: #1c1c1a;
+  border: 1px solid #2b2b27;
+  border-radius: 6px;
+  padding: 6px 7px;
+  min-width: 0;
+}
+
+.claude-sprint-key {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #c8c6bf;
+  margin-bottom: 2px;
+}
+
+.claude-sprint-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.dot-todo { background: #9ca3af; }
+.dot-prog { background: #60a5fa; }
+.dot-done { background: #4ade80; }
+
+.claude-sprint-title {
+  font-size: 11px;
+  line-height: 1.38;
+  color: #dedcd6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ==================== Meeting Action Items Card Template ==================== */
+.claude-meeting-card {
+  background: #171716;
+  border: 1px solid #2d2d2a;
+  border-radius: 10px;
+  margin: 12px 0 16px;
+  overflow: hidden;
+  font-family: var(--font-sans);
+}
+
+.claude-meeting-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 13px;
+  background: #1e1e1c;
+  border-bottom: 1px solid #282825;
+  font-size: 12px;
+  font-weight: 600;
+  color: #eceae4;
+}
+
+.claude-meeting-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 8px 13px 6px;
+  border-bottom: 1px solid #232321;
+}
+
+.claude-meeting-chip {
+  font-size: 10.5px;
+  color: #c8c6bf;
+  background: #232321;
+  border: 1px solid #32322e;
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+
+.claude-meeting-sec {
+  padding: 9px 13px;
+  border-bottom: 1px solid #232321;
+}
+
+.claude-meeting-sec:last-child {
+  border-bottom: none;
+}
+
+.claude-meeting-sec-title {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #8f8d88;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 6px;
+}
+
+.claude-meeting-decisions {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #d6d4ce;
+}
+
+.claude-meeting-decisions li {
+  margin-bottom: 3px;
+}
+
+.claude-meeting-item {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  font-size: 12px;
+  color: #e6e4de;
+}
+
+.claude-meeting-box {
+  width: 13px;
+  height: 13px;
+  border-radius: 3px;
+  border: 1.4px solid #5c5b56;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  color: #4ade80;
+}
+
+.claude-meeting-box.done {
+  border-color: #3fb950;
+  background: rgba(63, 185, 80, 0.14);
+}
+
+.claude-meeting-owner {
+  font-size: 10.5px;
+  color: #93c5fd;
+  background: rgba(59, 130, 246, 0.12);
+  border: 1px solid rgba(59, 130, 246, 0.28);
+  border-radius: 999px;
+  padding: 0 7px;
+  white-space: nowrap;
+}
+
+.claude-meeting-due {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: #a8a69f;
+  white-space: nowrap;
+}
+
+/* ==================== Claude Memory Rules Card Template ==================== */
+.claude-memory-card {
+  background: #171716;
+  border: 1px solid #2d2d2a;
+  border-radius: 10px;
+  margin: 12px 0 16px;
+  overflow: hidden;
+  font-family: var(--font-sans);
+}
+
+.claude-memory-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 13px;
+  background: #1c1c1a;
+  border-bottom: 1px solid #262623;
+  font-size: 12px;
+  color: #c8c6bf;
+}
+
+.claude-memory-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 500;
+}
+
+.claude-memory-undo {
+  font-size: 11px;
+  color: #8f8d88;
+  text-decoration: underline;
+  user-select: none;
+}
+
+.claude-memory-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 13px;
+  border-bottom: 1px solid #232321;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #dedcd6;
+}
+
+.claude-memory-row:last-child {
+  border-bottom: none;
+}
+
+.claude-memory-badge {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  border-radius: 4px;
+  padding: 1px 6px;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.mem-new {
+  color: #4ade80;
+  background: rgba(74, 222, 128, 0.12);
+  border: 1px solid rgba(74, 222, 128, 0.3);
+}
+
+.mem-upd {
+  color: #7cc0ff;
+  background: rgba(59, 130, 246, 0.12);
+  border: 1px solid rgba(59, 130, 246, 0.3);
+}
+
+.claude-memory-text {
+  min-width: 0;
+  flex: 1;
 }
 
 /* ==================== Claude Streaming Output Animations ==================== */
