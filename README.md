@@ -15,7 +15,7 @@
 
 ## 介面預覽
 
-### 桌面版 — Claude 偽裝閱讀模式（16 套隨機模板＋思考任務清單＋即時打字偽裝）
+### 桌面版 — Claude 偽裝閱讀模式（26 套隨機模板＋思考任務清單＋即時打字偽裝）
 ![MoYuReader Claude 偽裝閱讀模式](docs/assets/desktop-camouflage.png)
 
 ### 桌面版 — 一鍵老闆鍵（`F12`）＋ 左側目錄專案偽裝
@@ -37,10 +37,12 @@
 
 ### 2. 仿 Claude 桌面應用程式版（`novel-reader-app`）
 - **原生無邊框深色三欄視窗**：透過 `pywebview` + Windows Edge WebView2 呈現，無黑色命令列視窗，支援四邊與四角拖曳縮放視窗，並已啟用 `text_select=True` 可直接**反白選取與 `Ctrl+C` 複製文章內文**。
-- **對齊 Claude Desktop 左側欄**：頂部還原 `[≡] [◫] [<] [>]` ＋ `[💬 | </>]`，導覽列為 `+ New`、`Search`、`Projects Beta`、`Artifacts`、`On-call`、`Plugins`、`⋯ More`（點擊展開離線示範、目錄偽裝、預載 30 章、更新目錄抽屜），搭配 `Pinned` / `Recents` 分區與左下金黃頭像＋裝置快捷鈕（左右側邊欄寬度皆可拖曳調整並自動記憶）。
+- **對齊 Claude Desktop 左側欄**：頂部還原 `[≡] [◫] [<] [>]` ＋ `[💬 | </>]`，導覽列為 `+ New`、`Search`、`Projects Beta`、`Artifacts`、`On-call`、`Plugins`、`⋯ More`（點擊展開離線示範、目錄偽裝、預載 30 章、**下載整本**、**匯出 TXT**、更新目錄抽屜），搭配 `Pinned` / `Recents` 分區與左下金黃頭像＋裝置快捷鈕（左右側邊欄寬度皆可拖曳調整並自動記憶）。
+- **整本離線慢抓與匯出 TXT**：支援背景慢慢抓取整本書（`0.5–1.1s` 隨機間隔、即時進度條、隨時取消與斷點續傳，連續觸發防爬驗證會自動暫停保留進度）；匯出 `.txt` 自動剔除廣告並套用目前 OpenCC 繁簡轉換（若尚有缺章可先背景補抓再自動匯出）。
+- **Live Disguise Sync（本機偽裝同步）**：可於左側 `Plugins` →「同步本機偽裝資料」或執行 `uv run moyu-sync-disguise`，將 **Jira REST API**（相容 Classic 與 Scoped API Token，自動解析 `cloudId` 轉 Gateway）及本機匯出資料夾（`.xlsx` / `*_draft.md`）同步至本機 `disguise.json`，內建敏感詞過濾且 Token 不進 Git。
 - **輸入框打字即時偽裝（盲打 + `Tab` 自動補字）**：預設提示字偽裝為 `Type / for commands`；英文輸入法下在輸入框隨便敲任意鍵會逐段長出工作對話，按 `Tab` 可自動打完整句，送出後對話泡泡完全一致。空白時先打 `/`（如 `/120`、`/s 書名`、`/input-disguise`）或直接貼上網址則自動恢復正常輸入。
 - **多輪向下無縫續讀**：滾到底部後再向下滾動一次或按 `Space` 會模擬打字送出對話並**直接向下接續下一章**（保留最近 8 輪歷史紀錄，不刷新整個畫面；串流中按 `Space` 可立即顯示全文）。
-- **16 套每章隨機不重複偽裝模板**：完整保留 100% 小說正文與順序，每章隨機抽選不重複，涵蓋：進度報告、根因狀態表＋補丁、程式邏輯導讀、規格路徑表、Git Diff＋引用回覆、Tool 執行軌跡、狀態轉換矩陣、**MCP 工單查詢結果卡**、**Bash 終端機輸出卡**、**PR 檔案異動與 `P1`/`P2`/`Nit` 審查清單**、**ASCII 系統流程圖**、**Claude Artifact 文件卡**、**4 欄效能 KPI 指標卡**、**垂直事件時間軸**、**語法高亮 JSON 封包卡**、**Option A/B 雙欄方案比較卡**。
+- **26 套每章隨機不重複偽裝模板**：完整保留 100% 小說正文與順序，每章隨機抽選不重複，涵蓋：進度報告、根因狀態表＋補丁、程式邏輯導讀、規格路徑表、Git Diff＋引用回覆、Tool 執行軌跡、狀態轉換矩陣、**MCP 工單查詢結果卡**、**Bash 終端機輸出卡**、**PR 檔案異動與 `P1`/`P2`/`Nit` 審查清單**、**ASCII 系統流程圖**、**Claude Artifact 文件卡**、**4 欄效能 KPI 指標卡**、**垂直事件時間軸**、**語法高亮 JSON 封包卡**、**Option A/B 雙欄方案比較卡**，以及新增的 **信件摘要 (`mail-digest`)**、**專案里程碑 (`npd-schedule`)**、**週報草稿 (`weekly-project-brief`)**、**QA 測試矩陣 (`dqa-test-matrix`)**、**Confluence 文件卡 (`confluence-wiki`)**、**Git Commit 歷史 (`git-commit-log`)**、**UART／系統除錯 Log (`serial-debug-log`)**、**三欄 Sprint 看板 (`sprint-board`)**、**跨部門會議紀要 (`meeting-action-items`)** 與 **Claude Memory 規則更新 (`memory-rules`)**。
 - **Claude Code 思考任務清單＋獨立 `0–30s` 思考時間滑桿**：回覆前支援開場說明、圓角深色步驟清單卡片（實心灰圓勾勾 / 白環進行中 / 虛線待執行）與底部 3 顆錯開閃爍暖橘點狀態列（如 `Loading tools ... 11s ›`），預設思考時間 `5.0s`（含自然隨機浮動），可於左側 `Plugins` 設定滑桿自由調整 `0–30s`，結束後自動收合為 `Thought for Xs ›`（點擊可再展開）。
 - **左側目錄偽裝 + 多組隨機老闆鍵（`F12` / `Esc` / `On-call` / `</>`）**：支援一鍵將左側章節目錄偽裝成專案對話清單（Hover 才顯示真實章節名），`F12` 每次會從多組技術除錯對話隨機挑選並搭配右側 `Environment / Connectors / Changes` 面板。
 
@@ -156,11 +158,14 @@ uv run moyu-reader-app "https://www.novel543.com/0205713425/"
 | `上一章` / `前一章` / `/prev` / `p` | 返回上一章 |
 | `第200章` / `跳到150` / `/120` / `ch 12` | 跳轉至指定章節（`/120` 適用於偽裝輸入模式） |
 | `/s <關鍵字>` / `http(s)://...` | 搜尋書名關鍵字或直接爬取小說網址（`Ctrl+V` 貼上自動解除打字偽裝） |
-| `報告模式` / `輕度偽裝` / `純淨模式` / `/style` | 切換 **16 套隨機偽裝模板**（報告風）／輕度風／純淨小說排版 |
+| `報告模式` / `輕度偽裝` / `純淨模式` / `/style` | 切換 **26 套隨機偽裝模板**（報告風）／輕度風／純淨小說排版 |
 | `開啟串流` / `快速串流` / `慢速串流` / `關閉串流` / `/stream` | 切換串流輸出速度；思考秒數可另於左側 `Plugins` 滑桿自由調整 **`0–30s`** |
 | `/input-disguise` | 開關輸入框打字即時偽裝（亦可於 `Plugins` 設定） |
 | `/toc-disguise`（或 `More` 抽屜／左下裝置圖示） | 開關左側章節目錄與書名的工作對話偽裝 |
 | `/prefetch`（或 `More` 抽屜） | 背景預載接下來 30 章進本地快取（可隨時取消） |
+| `/download-all`（或 `More` 抽屜／頂欄 `⋯`） | 背景慢慢下載整本書供離線閱讀（支援斷點續傳與防爬暫停） |
+| `/export-txt` / `/export-cached` | 補抓缺章並匯出整本 `.txt`，或只匯出已快取章節（含去廣告與繁簡轉換） |
+| `/sync-disguise`（或 CLI `uv run moyu-sync-disguise`） | 立即從 Jira API／本機匯出資料夾同步更新 `disguise.json` |
 | `/import` / `/updates` | 匯入本地 `.txt`/`.epub` 小說，或檢查全部書架更新 |
 | `繁體` / `簡體` / `原文` / `/zh` | 切換 OpenCC 繁簡轉換 |
 | `重抓` / `更新目錄` | 重新抓取本章節／同步最新目錄 |
@@ -177,6 +182,7 @@ uv run moyu-reader-app "https://www.novel543.com/0205713425/"
 所有使用者資料預設儲存於 `~/.novel-reader/`（可透過環境變數 `NOVEL_READER_HOME` 覆寫）：
 - `library.db`：SQLite 書架、章節目錄與章節快取。
 - `settings.json`：行寬、字級、行距、主題、繁簡模式、偽裝風格與側邊欄寬度。
+- `sync.local.json`：Live Disguise Sync 本機設定（已列入 `.gitignore` 的 `*.local.json`），存放 Jira URL／Email／API Token（支援 Classic 與 Scoped Token，自動解析 `cloudId` 走 Gateway）與本機匯出資料夾路徑。
 - `ad_rules.txt`：自訂去廣告正規表達式（桌面版亦可直接在左側「排版與設定」編輯儲存）：
 
 ```text
@@ -199,7 +205,7 @@ uv run moyu-reader-app "https://www.novel543.com/0205713425/"
 | `thinking_actions` / `thinking_steps` | 自訂思考狀態列文字（如 `Loading tools ...`）與任務清單卡片內容（支援純字串陣列或 `{ "intro", "steps" }` 物件） |
 | `headings` / `tickets` / `chips` / `lead_prefixes` / `outros` | Claude 報告風排版（`jira-report`）隨機穿插的小標、工單代號、狀態標籤、開頭導語與結尾追問 |
 | `tables` | 報告風內嵌 Markdown 假表格陣列（每項含 `headers` 與 `rows`） |
-| `template_packs` | 覆寫其餘 **15 套**隨機模板（`root-cause`、`code-walkthrough`、`spec-table`、`review-diff`、`tool-trace`、`status-matrix`、`mcp-jira-cards`、`terminal-log`、`pr-checklist`、`arch-diagram`、`artifact-doc`、`metrics-kpi`、`timeline-incident`、`json-payload`、`decision-matrix`）的卡片／終端機／流程圖／JSON／表格／日誌內容（合計 **16 套**） |
+| `template_packs` | 覆寫其餘 **25 套**隨機模板（`root-cause`、`code-walkthrough`、`spec-table`、`review-diff`、`tool-trace`、`status-matrix`、`mcp-jira-cards`、`terminal-log`、`pr-checklist`、`arch-diagram`、`artifact-doc`、`metrics-kpi`、`timeline-incident`、`json-payload`、`decision-matrix`、`mail-digest`、`npd-schedule`、`weekly-project-brief`、`dqa-test-matrix`、`confluence-wiki`、`git-commit-log`、`serial-debug-log`、`sprint-board`、`meeting-action-items`、`memory-rules`）的卡片／終端機／看板／日誌／文件內容（合計 **26 套**） |
 | `prompts` | 自訂換章、盲打與 `Tab` 自動補字時使用的工作對話陣列 |
 | `toc_groups` | 自訂左側目錄偽裝時的專案分組與假對話標題陣列（每項含 `group` 與 `items`） |
 | `boss_view` / `boss_views` | 老闆鍵除錯對話結構（可設定陣列讓每次 `F12` 隨機切換，支援 `**粗體**` 與 `` `行內程式碼` ``） |
@@ -287,6 +293,7 @@ MoYuReader/
 │   ├── app.py                  # Textual 終端機 TUI 主程式
 │   ├── cli.py                  # CLI 進入點 (moyu-reader / novel-reader)
 │   ├── cleaner.py              # DOM + 正則廣告剔除引擎
+│   ├── disguise_sync.py        # Live Disguise Sync (Jira Classic/Scoped API + .xlsx/.md 匯出同步)
 │   ├── formatter.py            # wcwidth 中文折行與 OpenCC 繁簡轉換
 │   ├── importer.py             # 本地 .txt / .epub 自動切章匯入器
 │   ├── models.py               # 資料模型與 ReaderSettings 驗證

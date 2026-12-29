@@ -550,7 +550,7 @@
     <div class="nav-inner">
       <div class="brand">
         <span>MoYuReader</span>
-        <span class="brand-badge">v0.1.2</span>
+        <span class="brand-badge">v0.1.3</span>
       </div>
       <nav class="nav-links">
         <a href="#overview">雙版本特色</a>
@@ -575,7 +575,9 @@
       <div class="tag-row">
         <span class="tag">Textual 終端機滿版 TUI</span>
         <span class="tag">pywebview 仿 Claude 桌面版</span>
-        <span class="tag">16 套隨機偽裝模板</span>
+        <span class="tag">26 套隨機偽裝模板</span>
+        <span class="tag">Live Disguise Sync</span>
+        <span class="tag">整本離線慢抓 &amp; TXT 匯出</span>
         <span class="tag">Claude 思考任務清單 (0–30s)</span>
         <span class="tag">盲打 &amp; Tab 輸入即時偽裝</span>
         <span class="tag">OpenCC 繁簡即時轉換</span>
@@ -600,7 +602,8 @@
           <h3>仿 Claude 桌面版（<code>moyu-reader-app</code>）</h3>
           <p class="muted">1:1 對齊 Claude Desktop 深色三欄介面，並支援反白複製與本機個人化偽裝。</p>
           <ul>
-            <li><strong>16 套隨機偽裝模板＋MCP／KPI／流程圖</strong>：每章隨機不重複，含 Jira MCP 卡、終端機輸出、PR 審查、ASCII 流程圖、Artifact 卡、KPI 指標卡、時間軸、JSON 封包與雙欄比較</li>
+            <li><strong>26 套隨機偽裝模板＋Live Disguise Sync</strong>：涵蓋 Jira MCP 卡、終端機輸出、PR 審查、ASCII 流程圖、Artifact、KPI 指標、時間軸、JSON、雙欄比較、信件摘要、里程碑、週報草稿、QA 矩陣、Confluence 文件、Git Commit、除錯 Log、三欄 Sprint 看板、會議紀要與 Memory 規則；可同步 Jira API（Classic / Scoped Token）與本機匯出資料夾</li>
+            <li><strong>整本離線慢抓與匯出 TXT</strong>：背景隨機間隔抓取整本書（斷點續傳、防爬自動暫停與視覺進度條），支援將去廣告＋繁簡轉換後內容匯出為單一 UTF-8 <code>.txt</code></li>
             <li><strong>Claude Code 思考任務清單（0–30s 可調）</strong>：含開場說明、圓角步驟清單（實心灰圓勾勾 / 白環 / 虛線）與 3 顆暖橘點狀態列</li>
             <li><strong>輸入框即時打字偽裝</strong>：盲打任意鍵或按 <code>Tab</code> 自動打出工作對話，提示字為 <code>Type / for commands</code>；打 <code>/</code> 或貼網址即恢復正常輸入</li>
             <li><strong>左側欄對齊 Claude Desktop＋無縫多輪續讀</strong>：<code>New / Search / Projects Beta / Artifacts / On-call / Plugins / More</code>，滾到底直接向下接續下一章並支援反白 <code>Ctrl+C</code> 複製</li>
@@ -622,7 +625,7 @@
       <!-- Tab 1: Claude Desktop Simulator -->
       <div id="sim-claude">
         <div class="mode-switch-bar">
-          <button class="btn-pill active" data-cl-style="rich" type="button">Claude 偽裝風（16 套隨機模板）</button>
+          <button class="btn-pill active" data-cl-style="rich" type="button">Claude 偽裝風（26 套隨機模板）</button>
           <button class="btn-pill" id="btn-sim-next-tpl" type="button">🎲 切換模板預覽</button>
           <button class="btn-pill" data-cl-style="thinking" type="button">🧠 模擬思考清單</button>
           <button class="btn-pill" data-cl-style="plain" type="button">純淨小說排版</button>
@@ -833,7 +836,8 @@ uv run moyu-reader-app --demo</pre>
             <li><code>library.db</code>：SQLite 書架進度、章節目錄與已清洗章節快取。</li>
             <li><code>settings.json</code>：儲存字級、行距、欄寬、配色、OpenCC 模式與左右側欄寬度。</li>
             <li><code>ad_rules.txt</code>：自訂正規表達式廣告過濾規則（可用環境變數 <code>NOVEL_READER_HOME</code> 指定路徑）。</li>
-            <li><code>disguise.json</code>：個人專屬本地偽裝設定（選用，位於專案外且不進 Git，可覆寫帳號、專案代號、假表格與老闆鍵內容）。</li>
+            <li><code>disguise.json</code>：個人專屬本地偽裝設定（選用，位於專案外且不進 Git，可覆寫帳號、專案代號、26 套模板與老闆鍵內容）。</li>
+            <li><code>sync.local.json</code>：Live Disguise Sync 本機設定（已排除 Git），存放 Jira URL／Email／API Token（支援 Classic / Scoped Token 自動解析 <code>cloudId</code>）與本機匯出資料夾。</li>
           </ul>
         </div>
         <div class="cmd-card">
@@ -852,7 +856,7 @@ uv run moyu-reader-app --demo</pre>
           <h3>個人化本地偽裝（<code>disguise.json</code>，不上傳 GitHub）</h3>
           <ul>
             <li><strong>存放位置：</strong><code>~/.novel-reader/disguise.json</code>（Windows 為 <code>C:\Users\&lt;你的帳號&gt;\.novel-reader\disguise.json</code>），位於 Git 倉庫外且已列入 <code>.gitignore</code>，推送 GitHub 時不會外洩。</li>
-            <li><strong>可覆寫項目：</strong>可只填寫需要的欄位，包含帳號與置頂（<code>avatar</code> / <code>user_name</code> / <code>org_name</code> / <code>pinned_label</code>）、右側環境與連線（<code>repo_name</code> / <code>repo_path</code> / <code>branch_name</code> / <code>connectors</code>）、思考任務清單（<code>thinking_actions</code> / <code>thinking_steps</code>）、<strong>16 套隨機模板內容</strong>（<code>headings</code> / <code>tickets</code> / <code>tables</code> / <code>template_packs</code>）、左側目錄與盲打/氣泡語句（<code>toc_groups</code> / <code>prompts</code>）及多組隨機老闆鍵對話（<code>boss_views</code>）。</li>
+            <li><strong>可覆寫項目：</strong>可只填寫需要的欄位，包含帳號與置頂（<code>avatar</code> / <code>user_name</code> / <code>org_name</code> / <code>pinned_label</code>）、右側環境與連線（<code>repo_name</code> / <code>repo_path</code> / <code>branch_name</code> / <code>connectors</code>）、思考任務清單（<code>thinking_actions</code> / <code>thinking_steps</code>）、<strong>26 套隨機模板內容</strong>（<code>headings</code> / <code>tickets</code> / <code>tables</code> / <code>template_packs</code>）、左側目錄與盲打/氣泡語句（<code>toc_groups</code> / <code>prompts</code>）及多組隨機老闆鍵對話（<code>boss_views</code>）。</li>
             <li><strong>生效與備份：</strong>編輯後重開桌面版立即套用；未建立或格式錯誤會安全退回泛用預設值。換機時直接複製該檔即可。</li>
           </ul>
         </div>
@@ -894,6 +898,10 @@ uv run moyu-reader-app --demo</pre>
         <p>在專案目錄外的 <code>~/.novel-reader/disguise.json</code> 建立個人設定檔即可。桌面版啟動時會自動讀取並覆寫側邊欄名稱、假表格與老闆鍵內容；Git 倉庫本身僅保留泛用預設值，且 <code>.gitignore</code> 已排除 <code>disguise.json</code>，推送至 GitHub 時不會外洩任何私人資訊。</p>
       </details>
       <details>
+        <summary>怎麼下載整本書供離線閱讀或匯出 TXT？</summary>
+        <p>點擊左側 <code>⋯ More</code> 抽屜或頂欄 <code>⋯</code> 選單中的「下載整本」／「匯出 TXT」（或輸入 <code>/download-all</code>、<code>/export-txt</code>、<code>/export-cached</code>）。程式會以 <code>0.5–1.1s</code> 隨機間隔慢慢抓取並支援斷點續傳，連續觸發網站驗證時會自動暫停保留已抓章節；匯出的 <code>.txt</code> 已剔除廣告並套用目前 OpenCC 繁簡轉換。</p>
+      </details>
+      <details>
         <summary>如何把這個介紹頁發佈到 GitHub Pages？</summary>
         <p>將專案推送到 GitHub 後，進入倉庫的 <strong>Settings → Pages</strong>，將 Branch 設為 <code>main</code>、資料夾選擇 <code>/docs</code> 並儲存即可。<code>docs/index.html</code> 為純單檔靜態頁面，無需建置步驟即可直接上線。</p>
       </details>
@@ -918,10 +926,13 @@ uv run moyu-reader-app --demo</pre>
       { keys: ["下一章", "繼續", "/next"], desc: "桌面版向下無縫接續下一章（保留多輪歷史對話）", cat: "chat", label: "桌面對話指令" },
       { keys: ["上一章", "前一章", "/prev"], desc: "桌面版返回上一章", cat: "chat", label: "桌面對話指令" },
       { keys: ["第200章", "/120", "/s 關鍵字"], desc: "跳轉指定章節或搜尋書名（空白時以 / 開頭可恢復正常輸入）", cat: "chat", label: "桌面對話指令" },
-      { keys: ["報告模式", "純淨模式", "/style"], desc: "切換 16 套隨機偽裝模板／輕度風／純淨小說排版", cat: "chat", label: "桌面對話指令" },
+      { keys: ["報告模式", "純淨模式", "/style"], desc: "切換 26 套隨機偽裝模板／輕度風／純淨小說排版", cat: "chat", label: "桌面對話指令" },
       { keys: ["/input-disguise", "/toc-disguise"], desc: "開關輸入框打字偽裝與左側章節目錄專案偽裝", cat: "chat", label: "桌面對話指令" },
+      { keys: ["/sync-disguise"], desc: "從 Jira API（Classic/Scoped）與本機匯出資料夾同步 disguise.json", cat: "chat", label: "桌面對話指令" },
       { keys: ["/stream", "0–30s 滑桿"], desc: "切換串流輸出速度；於 Plugins 設定頁自由調整回覆前思考秒數", cat: "style", label: "排版與外觀" },
-      { keys: ["/prefetch", "/import", "/updates"], desc: "背景預載 30 章、匯入本地 TXT/EPUB、檢查全部書架追更", cat: "library", label: "書架與搜尋" },
+      { keys: ["/prefetch", "/download-all"], desc: "背景預載 30 章，或慢慢下載整本書供離線閱讀（支援斷點續傳）", cat: "library", label: "書架與搜尋" },
+      { keys: ["/export-txt", "/export-cached"], desc: "補抓缺章並匯出整本 TXT，或只匯出目前快取章節（含去廣告與繁簡轉換）", cat: "library", label: "書架與搜尋" },
+      { keys: ["/import", "/updates"], desc: "匯入本地 TXT/EPUB 小說、檢查全部書架追更", cat: "library", label: "書架與搜尋" },
       { keys: ["繁體", "簡體", "原文", "/zh"], desc: "即時切換 OpenCC 繁簡轉換模式", cat: "style", label: "排版與外觀" },
       { keys: ["Ctrl+C", "反白選取"], desc: "桌面版已啟用 text_select，可直接選取複製文章內文", cat: "scroll", label: "閱讀與章節" },
       { keys: ["j / ↓", "k / ↑", "Space", "b"], desc: "TUI 向下／向上捲動與翻頁（桌面版到底後按 Space 無縫續讀）", cat: "scroll", label: "閱讀與章節" },
@@ -1046,7 +1057,42 @@ uv run moyu-reader-app --demo</pre>
         return;
       }
 
-      const tplKind = simTplIdx % 8;
+      const tplKind = simTplIdx % 10;
+      if (tplKind === 8) {
+        body.innerHTML = `
+          ${echoHtml}
+          <div style="font-weight:700;font-size:15px;margin-bottom:8px;">${ch.title}</div>
+          <div style="background:#171716;border:1px solid #2d2d2a;border-radius:10px;overflow:hidden;margin-bottom:10px;font-size:11px;">
+            <div style="display:flex;justify-content:space-between;padding:7px 12px;background:#1e1e1c;border-bottom:1px solid #282825;font-weight:600;"><span>Sprint Board · Current Cycle</span><span style="color:#9e9c96;">43% complete</span></div>
+            <div style="height:3px;background:#252522;"><div style="height:100%;width:43%;background:linear-gradient(90deg,#3b82f6,#3fb950);"></div></div>
+            <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:8px;">
+              <div style="background:#141413;border:1px solid #262623;border-radius:6px;padding:6px;"><div style="color:#9e9c96;font-size:10px;margin-bottom:4px;">TO DO · 12</div><div style="background:#1c1c1a;border:1px solid #2b2b27;border-radius:5px;padding:4px 6px;">API-209</div></div>
+              <div style="background:#141413;border:1px solid #262623;border-radius:6px;padding:6px;"><div style="color:#9e9c96;font-size:10px;margin-bottom:4px;">IN PROGRESS · 18</div><div style="background:#1c1c1a;border:1px solid #2b2b27;border-radius:5px;padding:4px 6px;">CORE-112</div></div>
+              <div style="background:#141413;border:1px solid #262623;border-radius:6px;padding:6px;"><div style="color:#9e9c96;font-size:10px;margin-bottom:4px;">REVIEW &amp; DONE · 24</div><div style="background:#1c1c1a;border:1px solid #2b2b27;border-radius:5px;padding:4px 6px;">CORE-108</div></div>
+            </div>
+          </div>
+          <p>${ch.paras[0]} ${ch.paras[1]}</p>
+          <p>${ch.paras[2]} ${ch.paras[3]}</p>
+        `;
+        return;
+      }
+      if (tplKind === 9) {
+        body.innerHTML = `
+          ${echoHtml}
+          <div style="font-weight:700;font-size:15px;margin-bottom:8px;">${ch.title}</div>
+          <div style="background:#141413;border:1px solid #2d2d2a;border-radius:10px;overflow:hidden;margin-bottom:10px;font-family:var(--mono);font-size:11px;">
+            <div style="display:flex;justify-content:space-between;padding:6px 11px;background:#1b1b1a;border-bottom:1px solid #282825;"><span>debug_trace.log · 115200 bps</span><span style="color:#8f8d88;">INFO|WARN|ERR</span></div>
+            <div style="padding:6px 11px;line-height:1.55;">
+              <div><span style="color:#77756f;">14:02:18.10</span> <span style="color:#7cc0ff;">INFO</span> handshake ok seq=1024</div>
+              <div style="background:rgba(251,191,36,0.06);"><span style="color:#77756f;">14:02:21.80</span> <span style="color:#fcd34d;">WARN</span> missed 2 ack packets</div>
+              <div style="background:rgba(248,81,73,0.09);color:#ffd5d2;"><span style="color:#77756f;">14:02:23.02</span> <span style="color:#ff948d;">ERR</span> fallback flag cleared (0x0002)</div>
+            </div>
+          </div>
+          <p>${ch.paras[0]} ${ch.paras[1]}</p>
+          <p>${ch.paras[2]} ${ch.paras[3]}</p>
+        `;
+        return;
+      }
       if (tplKind === 4) {
         body.innerHTML = `
           ${echoHtml}
@@ -1194,7 +1240,7 @@ if status_code == 0 and prev_active:
 
     document.getElementById("btn-sim-next-tpl").addEventListener("click", () => {
       simClStyle = "rich";
-      simTplIdx = (simTplIdx + 1) % 8;
+      simTplIdx = (simTplIdx + 1) % 10;
       document.querySelectorAll("[data-cl-style]").forEach((b) => {
         b.classList.toggle("active", b.dataset.clStyle === "rich");
       });
