@@ -314,3 +314,51 @@ async def test_novel543_toc_multipage_chapter_and_ad_cleanup():
         ]
         assert ch.prev_url == "https://www.novel543.com/0205713425/8096_384.html"
         assert ch.next_url is None
+
+
+@pytest.mark.asyncio
+async def test_httpclient_429_retry_sec_fetch_and_novel543_referer_chain():
+    attempts = {"n": 0}
+    seen_headers: list[dict[str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        attempts["n"] += 1
+        seen_headers.append(
+            {
+                "url": str(request.url),
+                "referer": request.headers.get("referer", ""),
+                "sec_fetch_site": request.headers.get("sec-fetch-site", ""),
+                "sec_fetch_dest": request.headers.get("sec-fetch-dest", ""),
+            }
+        )
+        if attempts["n"] == 1:
+            return httpx.Response(429, headers={"Retry-After": "1"}, text="Too Many Requests")
+        if str(request.url).endswith("/0205713425/8096_10.html"):
+            return httpx.Response(
+                200,
+                text=(
+                    '<h1>第10章 測試 (1/2)</h1>'
+                    '<div class="content"><p>第一頁。</p></div>'
+                    '<a href="/0205713425/8096_10_2.html">下一章</a>'
+                ),
+            )
+        return httpx.Response(
+            200,
+            text=(
+                '<h1>第10章 測試 (2/2)</h1>'
+                '<div class="content"><p>第二頁。</p></div>'
+                '<a href="/0205713425/end.html">下一章</a>'
+            ),
+        )
+
+    adapter = Novel543Adapter()
+    async with HttpClient(transport=httpx.MockTransport(handler)) as client:
+        ch = await adapter.fetch_chapter("https://www.novel543.com/0205713425/8096_10.html", client)
+        assert ch.paragraphs == ["第一頁。", "第二頁。"]
+
+    assert attempts["n"] == 3
+    assert seen_headers[0]["referer"] == "https://www.novel543.com/0205713425/dir"
+    assert seen_headers[0]["sec_fetch_site"] == "same-origin"
+    assert seen_headers[0]["sec_fetch_dest"] == "document"
+    assert seen_headers[2]["referer"] == "https://www.novel543.com/0205713425/8096_10.html"
+    assert seen_headers[2]["sec_fetch_site"] == "same-origin"

@@ -38,6 +38,33 @@ from novel_reader.storage import Storage
 
 _INVALID_FILENAME_RE = re.compile(r'[\\/:*?"<>|]+')
 
+DOWNLOAD_PACE_PROFILES: dict[str, dict[str, float | int]] = {
+    "gentle": {
+        "delay_min": 2.0,
+        "delay_max": 4.2,
+        "break_every": 15,
+        "break_min": 12.0,
+        "break_max": 22.0,
+        "min_interval": 1.0,
+    },
+    "ultra_slow": {
+        "delay_min": 4.0,
+        "delay_max": 7.5,
+        "break_every": 10,
+        "break_min": 20.0,
+        "break_max": 35.0,
+        "min_interval": 1.5,
+    },
+    "normal": {
+        "delay_min": 1.0,
+        "delay_max": 2.0,
+        "break_every": 25,
+        "break_min": 8.0,
+        "break_max": 14.0,
+        "min_interval": 0.7,
+    },
+}
+
 
 def _sanitize_filename(name: str) -> str:
     cleaned = _INVALID_FILENAME_RE.sub("_", (name or "").strip()).strip(". ")
@@ -60,6 +87,7 @@ class DesktopApi:
         self._initial_url = initial_url
         self._initial_demo = demo
         self._transport = transport
+        self._cookies = httpx.Cookies()
         self._lock = threading.Lock()
         self._prefetch_lock = threading.Lock()
         self._prefetch_state: dict[str, Any] = {
@@ -74,6 +102,7 @@ class DesktopApi:
             "failed": 0,
             "cancel": False,
             "stopped_reason": "",
+            "status_note": "",
             "export_path": "",
             "exported_chapters": 0,
         }
@@ -87,8 +116,10 @@ class DesktopApi:
     def _run_async(self, coro: Any) -> Any:
         return asyncio.run(coro)
 
-    def _make_client(self) -> HttpClient:
-        return HttpClient(transport=self._transport)
+    def _make_client(self, min_interval: float | None = None) -> HttpClient:
+        pace = DOWNLOAD_PACE_PROFILES.get(self.settings.download_pace, DOWNLOAD_PACE_PROFILES["gentle"])
+        interval = float(pace["min_interval"]) if min_interval is None else float(min_interval)
+        return HttpClient(transport=self._transport, cookies=self._cookies, min_interval=interval)
 
     def _format_chapter_payload(
         self,
@@ -173,11 +204,18 @@ class DesktopApi:
     def _prefetch_url_async(self, url: str | None) -> None:
         if not url or url.startswith(("demo://", "local://")) or self._transport is not None:
             return
+        with self._prefetch_lock:
+            if self._prefetch_state["running"]:
+                return
         if self.storage.get_cached_chapter(url) is not None:
             return
 
         def _worker() -> None:
             try:
+                time.sleep(1.2)
+                with self._prefetch_lock:
+                    if self._prefetch_state["running"]:
+                        return
                 self._fetch_chapter_sync(url, force_refresh=False)
             except Exception:
                 pass
@@ -480,6 +518,7 @@ class DesktopApi:
                 "disguise_prompt",
                 "disguise_input",
                 "seamless_next",
+                "download_pace",
                 "left_sidebar_width",
                 "right_sidebar_width",
             ):
@@ -665,6 +704,10 @@ class DesktopApi:
         mode: str,
         delay_min: float,
         delay_max: float,
+        break_every: int = 15,
+        break_min: float = 12.0,
+        break_max: float = 22.0,
+        min_interval: float = 1.0,
         export_path: str | None = None,
     ) -> None:
         custom_rules = self.storage.load_custom_ad_rules()
@@ -673,8 +716,8 @@ class DesktopApi:
         hi = max(lo, float(delay_max))
 
         async def _download_all() -> None:
-            consecutive_antibot = 0
-            async with self._make_client() as client:
+            newly_downloaded_since_break = 0
+            async with self._make_client(min_interval=min_interval) as client:
                 for ch_info in targets:
                     with self._prefetch_lock:
                         if self._prefetch_state["cancel"]:
@@ -687,8 +730,10 @@ class DesktopApi:
 
                     adapter = self.registry.get_adapter(ch_info.url)
                     fetched: ChapterContent | None = None
+                    hit_antibot = False
                     last_exc: Exception | None = None
-                    attempts = 1 if self._transport is not None else 2
+                    attempts = 2
+                    antibot_retried = False
                     for attempt in range(attempts):
                         with self._prefetch_lock:
                             if self._prefetch_state["cancel"]:
@@ -702,17 +747,29 @@ class DesktopApi:
                             break
                         except AntiBotError as exc:
                             last_exc = exc
-                            consecutive_antibot += 1
+                            if not antibot_retried:
+                                antibot_retried = True
+                                if use_delay:
+                                    with self._prefetch_lock:
+                                        self._prefetch_state["status_note"] = "遭遇網站限流，冷卻後重試一次…"
+                                    if self._sleep_cancelable(20.0):
+                                        return
+                                    with self._prefetch_lock:
+                                        self._prefetch_state["status_note"] = ""
+                                continue
+                            hit_antibot = True
                             break
                         except Exception as exc:
                             last_exc = exc
-                            if attempt + 1 < attempts:
-                                if self._sleep_cancelable(1.5):
+                            if attempt + 1 < attempts and use_delay:
+                                if self._sleep_cancelable(2.0):
                                     return
+                                continue
+                            break
 
                     if fetched is not None:
-                        consecutive_antibot = 0
                         self.storage.save_cached_chapter(fetched)
+                        newly_downloaded_since_break += 1
                         with self._prefetch_lock:
                             self._prefetch_state["done"] += 1
                             self._prefetch_state["downloaded"] += 1
@@ -720,16 +777,25 @@ class DesktopApi:
                         with self._prefetch_lock:
                             self._prefetch_state["done"] += 1
                             self._prefetch_state["failed"] += 1
-                        if consecutive_antibot >= 3:
+                        if hit_antibot:
                             with self._prefetch_lock:
                                 self._prefetch_state["stopped_reason"] = (
-                                    "網站觸發防爬驗證，已暫停下載（已抓章節已保留，稍後可續傳）"
+                                    "網站啟用防爬驗證，已自動暫停下載（已抓章節已保留，建議稍後再續傳或改用「極慢超安全」模式）"
                                 )
                             break
                         _ = last_exc
 
                     if use_delay:
-                        if self._sleep_cancelable(random.uniform(lo, hi)):
+                        if break_every > 0 and newly_downloaded_since_break >= break_every:
+                            newly_downloaded_since_break = 0
+                            with self._prefetch_lock:
+                                self._prefetch_state["status_note"] = "節流休息中…"
+                            cancelled = self._sleep_cancelable(random.uniform(break_min, break_max))
+                            with self._prefetch_lock:
+                                self._prefetch_state["status_note"] = ""
+                            if cancelled:
+                                break
+                        elif self._sleep_cancelable(random.uniform(lo, hi)):
                             break
 
         try:
@@ -749,6 +815,7 @@ class DesktopApi:
                 self._prefetch_state["stopped_reason"] = f"下載過程發生錯誤：{exc}"
         finally:
             with self._prefetch_lock:
+                self._prefetch_state["status_note"] = ""
                 self._prefetch_state["running"] = False
 
     def start_prefetch_batch(
@@ -806,10 +873,12 @@ class DesktopApi:
                 "failed": 0,
                 "cancel": False,
                 "stopped_reason": "",
+                "status_note": "",
                 "export_path": "",
                 "exported_chapters": 0,
             }
 
+        pace = DOWNLOAD_PACE_PROFILES.get(self.settings.download_pace, DOWNLOAD_PACE_PROFILES["gentle"])
         threading.Thread(
             target=self._run_batch_worker,
             kwargs={
@@ -817,8 +886,12 @@ class DesktopApi:
                 "book_title": entry.title,
                 "targets": targets,
                 "mode": "batch",
-                "delay_min": 0.25,
-                "delay_max": 0.55,
+                "delay_min": max(0.8, float(pace["delay_min"]) * 0.6),
+                "delay_max": max(1.6, float(pace["delay_max"]) * 0.6),
+                "break_every": int(pace["break_every"]),
+                "break_min": float(pace["break_min"]),
+                "break_max": float(pace["break_max"]),
+                "min_interval": float(pace["min_interval"]),
                 "export_path": None,
             },
             daemon=True,
@@ -828,8 +901,8 @@ class DesktopApi:
     def start_download_book(
         self,
         book_id: str,
-        delay_min: float = 0.5,
-        delay_max: float = 1.1,
+        delay_min: float | None = None,
+        delay_max: float | None = None,
         export_path: str | None = None,
     ) -> dict[str, Any]:
         """Slowly download all uncached chapters of a book with resume and anti-bot pause."""
@@ -878,6 +951,10 @@ class DesktopApi:
                 }
                 return {"ok": True, **self._prefetch_state}
 
+        pace = DOWNLOAD_PACE_PROFILES.get(self.settings.download_pace, DOWNLOAD_PACE_PROFILES["gentle"])
+        eff_min = float(pace["delay_min"]) if delay_min is None else float(delay_min)
+        eff_max = float(pace["delay_max"]) if delay_max is None else float(delay_max)
+
         with self._prefetch_lock:
             self._prefetch_state = {
                 "running": True,
@@ -891,6 +968,7 @@ class DesktopApi:
                 "failed": 0,
                 "cancel": False,
                 "stopped_reason": "",
+                "status_note": "",
                 "export_path": "",
                 "exported_chapters": 0,
             }
@@ -902,8 +980,12 @@ class DesktopApi:
                 "book_title": entry.title,
                 "targets": chapters,
                 "mode": "export" if export_path else "book",
-                "delay_min": delay_min,
-                "delay_max": delay_max,
+                "delay_min": eff_min,
+                "delay_max": eff_max,
+                "break_every": int(pace["break_every"]),
+                "break_min": float(pace["break_min"]),
+                "break_max": float(pace["break_max"]),
+                "min_interval": float(pace["min_interval"]),
                 "export_path": export_path,
             },
             daemon=True,

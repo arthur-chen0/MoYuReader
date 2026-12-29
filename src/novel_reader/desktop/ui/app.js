@@ -27,6 +27,7 @@
       disguise_prompt: true,
       disguise_input: true,
       seamless_next: true,
+      download_pace: "gentle",
       paragraph_spacing: 1,
       zh_convert: "s2twp",
       theme: "eyecare",
@@ -410,6 +411,9 @@
     }
     if (el("set-seamless-next")) {
       el("set-seamless-next").value = String(s.seamless_next !== false);
+    }
+    if (el("set-download-pace")) {
+      el("set-download-pace").value = s.download_pace || "gentle";
     }
     updateComposerPlaceholder();
     if (el("btn-toc-disguise")) {
@@ -5606,7 +5610,8 @@
       const skip = Number(st.cached_skipped || 0);
       const pct = Math.max(0, Math.min(100, Math.round((done / total) * 100)));
       el("prefetch-bar").classList.remove("hidden");
-      el("prefetch-text").textContent = `${labelPrefix}：${done}/${st.total}（新抓 ${dl} · 略過 ${skip}）`;
+      const note = st.status_note ? ` · ${st.status_note}` : "";
+      el("prefetch-text").textContent = `${labelPrefix}：${done}/${st.total}（新抓 ${dl} · 略過 ${skip}）${note}`;
       if (el("prefetch-progress-fill")) {
         el("prefetch-progress-fill").style.width = `${pct}%`;
       }
@@ -5645,7 +5650,7 @@
         showToast("請先開啟小說");
         return;
       }
-      const res = await apiCall("start_download_book", state.activeBook.book_id, 0.5, 1.1, null);
+      const res = await apiCall("start_download_book", state.activeBook.book_id, null, null, null);
       if (!res || !res.ok) {
         showToast(res ? res.error : "無法啟動整本下載", 3500);
         return;
@@ -5838,6 +5843,12 @@
       resetSeamlessPrime();
       updateSeamlessHintVisibility();
     });
+    if (el("set-download-pace")) {
+      el("set-download-pace").addEventListener("change", (e) => {
+        patchSettings({ download_pace: e.target.value });
+        showToast("已更新整本下載節流速度");
+      });
+    }
     el("seamless-hint").addEventListener("click", () => {
       if (hasNextChapterAvailable()) {
         triggerSeamlessNextWithSimulatedChat();

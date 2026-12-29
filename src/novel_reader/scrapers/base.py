@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import asyncio
+import random
 import re
+import threading
+import time
 from abc import ABC, abstractmethod
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlparse
 
 import httpx
 from bs4 import BeautifulSoup
@@ -27,9 +30,59 @@ DEFAULT_HEADERS: dict[str, str] = {
         "AppleWebKit/537.36 (KHTML, like Gecko) "
         "Chrome/131.0.0.0 Safari/537.36"
     ),
-    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept": (
+        "text/html,application/xhtml+xml,application/xml;q=0.9,"
+        "image/avif,image/webp,*/*;q=0.8"
+    ),
     "Accept-Language": "zh-TW,zh;q=0.9,zh-CN;q=0.8,en;q=0.7",
+    "Upgrade-Insecure-Requests": "1",
+    "Sec-Fetch-Dest": "document",
+    "Sec-Fetch-Mode": "navigate",
+    "Sec-Fetch-User": "?1",
+    "Sec-CH-UA": '"Google Chrome";v="131", "Chromium";v="131", "Not_A Brand";v="24"',
+    "Sec-CH-UA-Mobile": "?0",
+    "Sec-CH-UA-Platform": '"Windows"',
 }
+
+_HOST_LOCK = threading.Lock()
+_HOST_NEXT_ALLOWED: dict[str, float] = {}
+
+
+async def _wait_host_slot(url: str, min_interval: float) -> None:
+    """Serialize requests to the same host with a polite minimum interval + jitter."""
+    if min_interval <= 0:
+        return
+    host = (urlparse(url).hostname or "").lower()
+    if not host:
+        return
+    with _HOST_LOCK:
+        now = time.monotonic()
+        next_ok = _HOST_NEXT_ALLOWED.get(host, 0.0)
+        wait_for = max(0.0, next_ok - now)
+        spacing = min_interval + random.uniform(0.1, 0.55)
+        _HOST_NEXT_ALLOWED[host] = max(now, next_ok) + spacing
+    if wait_for > 0:
+        await asyncio.sleep(wait_for)
+
+
+def _sec_fetch_site(url: str, referer: str | None) -> str:
+    if not referer:
+        return "none"
+    u_host = (urlparse(url).hostname or "").lower()
+    r_host = (urlparse(referer).hostname or "").lower()
+    if u_host and r_host and u_host == r_host:
+        return "same-origin"
+    return "cross-site"
+
+
+def _parse_retry_after(value: str | None, attempt: int) -> float:
+    if value:
+        try:
+            secs = float(value.strip())
+            return max(1.0, min(60.0, secs))
+        except ValueError:
+            pass
+    return min(60.0, 2.5 * (attempt + 1))
 
 CHARSET_HEADER_RE = re.compile(r"charset=([a-zA-Z0-9_\-]+)", re.IGNORECASE)
 CHARSET_META_RE = re.compile(
@@ -117,11 +170,20 @@ def normalize_url(base_url: str, href: str | None) -> str | None:
 
 
 class HttpClient:
-    """Shared async HTTP client with retry and encoding detection."""
+    """Shared async HTTP client with session cookies, polite spacing, retry, and encoding detection."""
 
-    def __init__(self, timeout: float = 15.0, transport: httpx.AsyncBaseTransport | None = None) -> None:
+    def __init__(
+        self,
+        timeout: float = 15.0,
+        transport: httpx.AsyncBaseTransport | None = None,
+        cookies: httpx.Cookies | None = None,
+        min_interval: float = 0.9,
+    ) -> None:
+        self._has_mock_transport = transport is not None
+        self._min_interval = 0.0 if self._has_mock_transport else max(0.0, float(min_interval))
         self._client = httpx.AsyncClient(
             headers=DEFAULT_HEADERS,
+            cookies=cookies,
             follow_redirects=True,
             timeout=timeout,
             transport=transport,
@@ -138,10 +200,13 @@ class HttpClient:
 
     async def get_html(self, url: str, referer: str | None = None) -> tuple[str, str]:
         """Fetch URL and return (final_url, decoded_html)."""
-        headers = {"Referer": referer} if referer else {}
+        headers: dict[str, str] = {"Sec-Fetch-Site": _sec_fetch_site(url, referer)}
+        if referer:
+            headers["Referer"] = referer
         last_exc: Exception | None = None
 
         for attempt in range(3):
+            await _wait_host_slot(url, self._min_interval)
             try:
                 resp = await self._client.get(url, headers=headers)
                 html = detect_and_decode(resp.content, resp.headers.get("content-type", ""))
@@ -149,8 +214,13 @@ class HttpClient:
                     raise AntiBotError(
                         f"網站啟用了反爬蟲 / 人工驗證 ({resp.status_code})，無法自動爬取：{url}"
                     )
+                if resp.status_code == 429 and attempt < 2:
+                    if not self._has_mock_transport:
+                        await asyncio.sleep(_parse_retry_after(resp.headers.get("retry-after"), attempt))
+                    continue
                 if resp.status_code >= 500 and attempt < 2:
-                    await asyncio.sleep(0.4 * (attempt + 1))
+                    if not self._has_mock_transport:
+                        await asyncio.sleep(0.6 * (attempt + 1))
                     continue
                 if resp.status_code >= 400:
                     raise ScraperError(f"HTTP {resp.status_code} 讀取失敗：{url}")
@@ -160,7 +230,8 @@ class HttpClient:
             except (httpx.TimeoutException, httpx.TransportError) as exc:
                 last_exc = exc
                 if attempt < 2:
-                    await asyncio.sleep(0.4 * (attempt + 1))
+                    if not self._has_mock_transport:
+                        await asyncio.sleep(0.6 * (attempt + 1))
                     continue
                 raise ScraperError(f"連線逾時或網路錯誤 ({exc})：{url}") from exc
 

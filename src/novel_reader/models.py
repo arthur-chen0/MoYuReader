@@ -92,6 +92,7 @@ DESKTOP_WIDTHS: tuple[str, ...] = ("claude", "full", "wide", "medium")
 DESKTOP_FONTS: tuple[str, ...] = ("claude-sans", "claude-serif", "system")
 CLAUDE_STYLES: tuple[str, ...] = ("rich", "light", "plain")
 CLAUDE_STREAM_MODES: tuple[str, ...] = ("normal", "fast", "slow", "off")
+DOWNLOAD_PACES: tuple[str, ...] = ("gentle", "ultra_slow", "normal")
 
 
 @dataclass
@@ -119,6 +120,7 @@ class ReaderSettings:
     disguise_prompt: bool = True
     disguise_input: bool = True
     seamless_next: bool = True
+    download_pace: str = "gentle"
     left_sidebar_width: int = 268
     right_sidebar_width: int = 260
 
@@ -153,6 +155,8 @@ class ReaderSettings:
         self.disguise_prompt = bool(self.disguise_prompt)
         self.disguise_input = bool(self.disguise_input)
         self.seamless_next = bool(self.seamless_next)
+        if self.download_pace not in DOWNLOAD_PACES:
+            self.download_pace = "gentle"
         self.left_sidebar_width = max(180, min(480, int(self.left_sidebar_width)))
         self.right_sidebar_width = max(180, min(480, int(self.right_sidebar_width)))
 
@@ -187,6 +191,7 @@ class ReaderSettings:
             "disguise_prompt": bool(data.get("disguise_prompt", True)),
             "disguise_input": bool(data.get("disguise_input", True)),
             "seamless_next": bool(data.get("seamless_next", True)),
+            "download_pace": data.get("download_pace", "gentle"),
             "left_sidebar_width": data.get("left_sidebar_width", 268),
             "right_sidebar_width": data.get("right_sidebar_width", 260),
         }

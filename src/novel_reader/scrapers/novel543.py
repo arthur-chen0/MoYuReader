@@ -146,13 +146,15 @@ class Novel543Adapter(BaseSiteAdapter):
         clean_title = ""
         first_prev: str | None = None
         final_next: str | None = None
+        prev_referer: str = f"{self.base_url}/{book_id}/dir" if book_id else self.base_url
 
         for page_idx in range(10):
             if curr_url in visited:
                 break
             visited.add(curr_url)
 
-            final_url, html = await client.get_html(curr_url, referer=self.base_url)
+            final_url, html = await client.get_html(curr_url, referer=prev_referer)
+            prev_referer = final_url
             soup = make_soup(html)
 
             if page_idx == 0:

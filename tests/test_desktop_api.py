@@ -58,6 +58,7 @@ def test_desktop_ui_assets_exist_and_parse():
     assert soup.select_one("#btn-import-local") is not None
     assert soup.select_one("#btn-check-updates") is not None
     assert soup.select_one("#set-seamless-next") is not None
+    assert soup.select_one("#set-download-pace") is not None
     assert soup.select_one("#seamless-hint") is not None
     assert soup.select_one("#btn-stream-skip") is not None
     assert soup.select_one("#stream-dot") is not None
@@ -532,3 +533,42 @@ def test_desktop_api_download_whole_book_and_export_txt(tmp_path):
     assert exp_demo["downloading"] is False
     assert exp_demo["exported"] == 3
     assert demo_txt.exists()
+
+
+def test_desktop_api_download_pace_and_antibot_pause(tmp_path):
+    import time
+
+    def handler_antibot(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        if url.endswith("/0333333333/"):
+            return httpx.Response(200, text='<meta name="og:novel:author" content="作者丙"/><h1>限流測試書</h1>')
+        if url.endswith("/0333333333/dir"):
+            return httpx.Response(
+                200,
+                text='<ul class="all"><li><a href="/0333333333/1_1.html">第1章</a></li><li><a href="/0333333333/1_2.html">第2章</a></li><li><a href="/0333333333/1_3.html">第3章</a></li></ul>',
+            )
+        if url.endswith("/1_1.html"):
+            return httpx.Response(200, text='<h1>第1章</h1><div class="content"><p>正常正文。</p></div>')
+        return httpx.Response(403, text="<html><title>Just a moment...</title><div>cf-browser-verification</div></html>")
+
+    store = Storage(data_dir=tmp_path)
+    api = DesktopApi(storage=store, transport=httpx.MockTransport(handler_antibot))
+
+    assert api.update_settings({"download_pace": "ultra_slow"})["settings"]["download_pace"] == "ultra_slow"
+    assert api.update_settings({"download_pace": "bogus"})["settings"]["download_pace"] == "gentle"
+
+    opened = api.open_url("https://www.novel543.com/0333333333/")
+    assert opened["ok"] is True
+    bid = opened["active_book"]["book_id"]
+
+    dl = api.start_download_book(bid)
+    assert dl["ok"] is True
+    for _ in range(40):
+        st = api.get_prefetch_status()
+        if not st["running"]:
+            break
+        time.sleep(0.05)
+
+    assert st["running"] is False
+    assert "防爬" in st["stopped_reason"]
+    assert api.get_book_cache_stats(bid) == {"ok": True, "total": 3, "cached": 1}

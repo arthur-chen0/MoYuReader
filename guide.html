@@ -554,6 +554,7 @@
       </div>
       <nav class="nav-links">
         <a href="#overview">雙版本特色</a>
+        <a href="#sidebar-guide">左側欄介紹</a>
         <a href="#interactive">互動模擬器</a>
         <a href="#install">安裝啟動</a>
         <a href="#sites">支援網站</a>
@@ -612,9 +613,72 @@
       </div>
     </section>
 
+    <!-- Left Sidebar Guide -->
+    <section id="sidebar-guide">
+      <h2>2. 桌面版左側欄位功能介紹</h2>
+      <p class="muted">
+        仿 Claude Desktop 的左側欄集中了所有閱讀、書架、排版與偽裝控制項，拖曳右側分隔線可自由調整寬度（雙擊重設為 <code>268px</code>）。
+      </p>
+
+      <div class="grid-3" style="margin-bottom: 16px;">
+        <div class="card">
+          <h3>頂部工具列</h3>
+          <ul>
+            <li><code>☰</code>：展開／收合左側工具抽屜</li>
+            <li><code>◫</code>：收合／展開左側邊欄</li>
+            <li><code>‹</code> / <code>›</code>：切換上一章／下一章</li>
+            <li><code>💬 | &lt;/&gt;</code>：閱讀模式與 Code 老闆鍵切換</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3><code>+ New</code> / <code>Search</code> / <code>Projects</code></h3>
+          <ul>
+            <li><strong>+ New</strong>：貼上小說網址直讀或跨站搜尋書名</li>
+            <li><strong>Search</strong>：展開過濾列，切換「標題」篩選或「內文」搜尋已快取章節</li>
+            <li><strong>Projects Beta</strong>：我的書架、匯入本地 <code>.txt</code>/<code>.epub</code> 與全書架「追更」</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3><code>Artifacts</code> / <code>On-call</code> / <code>⋯ More</code></h3>
+          <ul>
+            <li><strong>Artifacts</strong>：章節目錄（支援目錄偽裝成 <code>Pinned</code> / <code>Recents</code>）與下載進度條</li>
+            <li><strong>On-call</strong>：一鍵觸發老闆鍵（等同 <code>F12</code>）</li>
+            <li><strong>⋯ More</strong>：展開離線示範、目錄偽裝、預載 30 章、<strong>下載整本</strong>、<strong>匯出 TXT</strong>、更新目錄</li>
+          </ul>
+        </div>
+      </div>
+
+      <table class="ref-table">
+        <thead>
+          <tr>
+            <th style="width: 210px;">左側欄項目</th>
+            <th>詳細功能說明</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong><code>Plugins</code>（設定頁）</strong></td>
+            <td>調整字體大小、行距、欄寬、字體風格、OpenCC 繁簡轉換、護眼配色、<strong>26 套隨機偽裝風格</strong>、串流速度、<strong><code>0–30s</code> 思考時間滑桿</strong>、目錄／氣泡／輸入框即時偽裝、無縫續讀、<strong>整本下載節流速度</strong>（溫和防鎖／極慢超安全／標準）、<code>ad_rules.txt</code> 去廣告規則與 <strong>Live Disguise Sync</strong>（Jira Classic/Scoped API 與本機匯出資料夾）。</td>
+          </tr>
+          <tr>
+            <td><strong><code>⋯ More</code> 工具抽屜</strong></td>
+            <td>集中收納進階動作：載入 <strong>離線示範</strong>、一鍵切換 <strong>🕶 目錄偽裝</strong>、<strong>⬇ 預載 30 章</strong>、<strong>⬇ 下載整本</strong>（斷點續傳＋限流冷卻自動暫停）、<strong>📄 匯出 TXT</strong>（自動補抓缺章＋去廣告＋繁簡轉換）、<strong>↻ 更新目錄</strong>。</td>
+          </tr>
+          <tr>
+            <td><strong>左下帳號列與裝置按鈕</strong></td>
+            <td>顯示單字頭像、使用者名稱與組織名稱（可由本機 <code>disguise.json</code> 自訂，不進 Git）；最右側裝置圖示可快速開關左側目錄偽裝。</td>
+          </tr>
+          <tr>
+            <td><strong>頂部下載進度條</strong></td>
+            <td>預載、整本下載或匯出 TXT 時自動顯示於 <code>Artifacts</code> 目錄頂端，包含視覺進度條、<code>新抓 / 略過</code> 統計、<code>節流休息中…</code> 狀態與 <code>✕</code> 隨時取消按鈕。</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
     <!-- Interactive Preview -->
     <section id="interactive">
-      <h2>2. 雙介面互動模擬器</h2>
+      <h2>3. 雙介面互動模擬器</h2>
       <p class="muted">切換下方頁籤，直接在網頁上試玩 <strong>仿 Claude 桌面版（含對話輸入框試打「下一章」）</strong> 或 <strong>終端機 TUI 版</strong>。</p>
 
       <div class="mode-switch-bar">
@@ -730,7 +794,7 @@
 
     <!-- Install & Quick Start -->
     <section id="install">
-      <h2>3. 安裝與啟動方式</h2>
+      <h2>4. 安裝與啟動方式</h2>
       <div class="grid-2">
         <div class="cmd-card">
           <div class="cmd-label">
@@ -773,7 +837,7 @@ uv run moyu-reader-app --demo</pre>
 
     <!-- Supported Sites -->
     <section id="sites">
-      <h2>4. 支援的小說網站</h2>
+      <h2>5. 支援的小說網站</h2>
       <div class="grid-3">
         <div class="card">
           <h3>稷下書院 (novel543.com)</h3>
@@ -805,7 +869,7 @@ uv run moyu-reader-app --demo</pre>
 
     <!-- Shortcuts & Commands -->
     <section id="shortcuts">
-      <h2>5. 快捷鍵與對話指令總覽</h2>
+      <h2>6. 快捷鍵與對話指令總覽</h2>
       <div class="filter-tabs" id="shortcut-tabs">
         <button class="btn-pill active" data-cat="all">全部</button>
         <button class="btn-pill" data-cat="chat">桌面對話指令</button>
@@ -828,7 +892,7 @@ uv run moyu-reader-app --demo</pre>
 
     <!-- Architecture & Config -->
     <section id="advanced">
-      <h2>6. 專案架構與自訂規則</h2>
+      <h2>7. 專案架構與自訂規則</h2>
       <div class="grid-2">
         <div class="card">
           <h3>資料儲存與快取（<code>~/.novel-reader/</code>）</h3>
@@ -892,7 +956,7 @@ uv run moyu-reader-app --demo</pre>
 
     <!-- FAQ -->
     <section id="faq">
-      <h2>7. 常見問題</h2>
+      <h2>8. 常見問題</h2>
       <details>
         <summary>如何自訂自己的公司／專案代號與工單偽裝，但不上傳到 GitHub？</summary>
         <p>在專案目錄外的 <code>~/.novel-reader/disguise.json</code> 建立個人設定檔即可。桌面版啟動時會自動讀取並覆寫側邊欄名稱、假表格與老闆鍵內容；Git 倉庫本身僅保留泛用預設值，且 <code>.gitignore</code> 已排除 <code>disguise.json</code>，推送至 GitHub 時不會外洩任何私人資訊。</p>
